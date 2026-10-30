@@ -4,12 +4,6 @@
 
 ---
 
-## 🌐 Live Demo
-
-**Check out the website [here](https://www.entertainme.pro)!**
-
----
-
 ## 🧰 Tech Stack
 
 ### 🔧 Backend
