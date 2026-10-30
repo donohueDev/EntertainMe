@@ -2,8 +2,6 @@
 
 **entertainME** is a full-stack web application designed to help users **track, review, and organize** all forms of media they consume — including **video games, movies, TV shows, and anime**. With a clean, responsive UI and robust backend, entertainME aims to be your digital media hub.
 
----
-
 ## 🧰 Tech Stack
 
 ### 🔧 Backend
