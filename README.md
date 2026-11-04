@@ -5,6 +5,7 @@
 ## 🧰 Tech Stack
 
 ### 🔧 Backend
+
 - **Node.js** + **Express**
 - **PostgreSQL**
 - **JWT** for authentication
@@ -12,12 +13,14 @@
 - **TypeScript**
 
 ### 🎨 Frontend
+
 - **React**
 - **React Router**
 - **Axios** for API/HTTP requests
 - **Material-UI** for UI components and styling
 
 ### 🐳 DevOps (Planned)
+
 - **Docker** for containerization
 - **AWS** for cloud deployment (ECS, S3, RDS, etc.)
 
@@ -33,7 +36,8 @@
 - 📌 "To Watch/Play" list and "Completed" list
 - 📱 Fully responsive design
 
-## Planned Features 
+## Planned Features
+
 - Profile management (Banner/Bio/Deletion)
 - Leave reviews/notes
 - More content (**movies** and **shows** to be added later)
