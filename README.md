@@ -57,3 +57,16 @@
 ```bash
 git clone https://github.com/donohuedev/entertainME.git
 cd entertainME
+```
+
+## Run with Docker
+
+Start the frontend, API, and PostgreSQL database from the repository root:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000. The frontend proxies API requests to the backend container. To use your own configuration, copy `.env.example` to `.env` and set the required API keys and secrets; `TURNSTILE_SECRET_KEY` defaults to Cloudflare's public test key for local use.
+
+Stop the containers with `docker compose down`. The PostgreSQL data volume is preserved; `docker compose down -v` removes it.

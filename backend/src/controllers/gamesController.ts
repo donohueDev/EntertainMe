@@ -465,11 +465,11 @@ export const gamesController = {
   testConnection: (_req: Request, res: Response) => {
     try {
       prisma.game.count()  
-        .then(count => {
+        .then((count: number) => {
           console.log('Database connection successful, games count:', count);
           res.json({ message: 'Database is working', gamesCount: count });
         })
-        .catch(err => {
+        .catch((err: unknown) => {
           console.error('Error checking games count:', err);
           res.status(500).json({ error: 'Database error' });
         });
@@ -572,6 +572,14 @@ export const gamesController = {
   // Update top games
   updateTopGames: async (_req: Request, res: Response) => {
     try {
+      if (!process.env.RAWG_API_KEY) {
+        console.warn('RAWG_API_KEY is not configured; keeping cached top games');
+        return res.status(200).json({
+          message: 'RAWG_API_KEY is not configured; cached top games were kept.',
+          stale: true
+        });
+      }
+
       const today = new Date();
       const oneYearAgo = new Date(today);
       oneYearAgo.setFullYear(today.getFullYear() - 1);
@@ -586,9 +594,6 @@ export const gamesController = {
       const candidateGames: Array<{id: number, name: string, combinedScore: number}> = [];
       
       const maxPages = 4; // Stop after this many pages if not enough candidates
-      // Clear existing top games
-      await prisma.top50Games.deleteMany({});
-      console.log('Cleared existing top 50 games from database');
       let pagesFetched = 0;
       let reachedPageLimit = false;
       while (successCount < targetCount && !reachedPageLimit) {
@@ -607,6 +612,7 @@ export const gamesController = {
                 exclude_parents: true,
                 exclude_additions: true,
               },
+              timeout: 10000
             });
 
             const games = data.results;
@@ -721,6 +727,14 @@ export const gamesController = {
         game_id: g.id,
         rank: idx + 1
       }));
+
+      if (topGameInserts.length === 0) {
+        console.warn('No RAWG games available; keeping cached top games');
+        return res.status(200).json({
+          message: 'RAWG did not return games; cached top games were kept.',
+          stale: true
+        });
+      }
 
       // Insert top games into the database using a transaction
       await prisma.$transaction([

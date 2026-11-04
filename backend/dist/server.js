@@ -19,7 +19,7 @@ const dotenv_1 = __importDefault(require("dotenv"));
 const path_1 = __importDefault(require("path"));
 const client_1 = require("@prisma/client");
 const games_1 = __importDefault(require("./routes/games"));
-const auth_1 = require("./routes/auth");
+const auth_1 = __importDefault(require("./routes/auth"));
 const userGames_1 = __importDefault(require("./routes/userGames"));
 const userAnime_1 = __importDefault(require("./routes/userAnime"));
 const anime_1 = __importDefault(require("./routes/anime"));
@@ -53,9 +53,16 @@ const allowedOrigins = NODE_ENV === 'production'
         'https://entertainme.pro'
     ]
     : ['http://localhost:3000'];
+// Add support for Vercel preview URLs
+const isVercelPreview = (origin) => {
+    if (!origin)
+        return false;
+    return origin.match(/https:\/\/.*--.*\.vercel\.app$/) !== null ||
+        origin.match(/https:\/\/.*-[a-z0-9]+-[a-z0-9]+\.vercel\.app$/) !== null;
+};
 app.use((0, cors_1.default)({
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.includes(origin) || isVercelPreview(origin)) {
             return callback(null, true);
         }
         // Only log CORS errors in development
@@ -87,7 +94,7 @@ app.use((err, req, res, next) => {
 // Set up the routes
 app.use('/api/games', games_1.default);
 app.use('/api/userGames', userGames_1.default);
-app.use('/api/accounts', auth_1.accountRouter);
+app.use('/api/auth', auth_1.default);
 app.use('/api/anime', anime_1.default);
 app.use('/api/userAnimes', userAnime_1.default);
 app.use('/api/profile', profile_1.default);

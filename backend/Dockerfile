@@ -1,18 +1,31 @@
-# Use official Node image
-FROM node:18
+FROM node:20-bookworm-slim AS build
 
-# Set working directory
 WORKDIR /app
 
-# Install dependencies
-COPY package*.json ./
-RUN npm install
+COPY package.json package-lock.json ./
+COPY prisma ./prisma
+RUN npm ci
 
-# Copy the rest of the app
-COPY . .
+COPY tsconfig*.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
 
-# Expose backend port
-EXPOSE 5000
+FROM node:20-bookworm-slim AS runtime
 
-# Start the server
-CMD ["npm", "run", "dev"]
+ENV NODE_ENV=production
+WORKDIR /app
+
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends openssl \
+	&& rm -rf /var/lib/apt/lists/* \
+	&& chown node:node /app
+
+COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/prisma ./prisma
+
+USER node
+EXPOSE 5001
+
+CMD ["npm", "start"]

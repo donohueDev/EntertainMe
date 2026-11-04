@@ -1,0 +1,56 @@
+{
+	"services": {
+		"db": {
+			"image": "postgres:16-alpine",
+			"environment": {
+				"POSTGRES_USER": "${DB_USER:-postgres}",
+				"POSTGRES_PASSWORD": "${DB_PASSWORD:-postgres}",
+				"POSTGRES_DB": "${DB_NAME:-entertainme}"
+			},
+			"ports": ["127.0.0.1:${DB_FORWARD_PORT:-5432}:5432"],
+			"volumes": ["postgres_data:/var/lib/postgresql/data"],
+			"healthcheck": {
+				"test": ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"],
+				"interval": "5s",
+				"timeout": "5s",
+				"retries": 10
+			}
+		},
+		"backend": {
+			"build": {"context": "./backend", "dockerfile": "Dockerfile"},
+			"environment": {
+				"NODE_ENV": "production",
+				"PORT": "5001",
+				"DATABASE_URL": "postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-entertainme}",
+				"JWT_SECRET": "${JWT_SECRET:-local-development-only-change-me}",
+				"RAWG_API_KEY": "${RAWG_API_KEY:-}",
+				"CRON_SECRET": "${CRON_SECRET:-}",
+				"EMAIL_FROM": "${EMAIL_FROM:-}",
+				"EMAIL_PASSWORD": "${EMAIL_PASSWORD:-}",
+				"EMAIL_SERVICE": "${EMAIL_SERVICE:-}",
+				"EMAIL_USER": "${EMAIL_USER:-}",
+				"RECAPTCHA_SECRET_KEY": "${RECAPTCHA_SECRET_KEY:-}",
+				"TURNSTILE_SECRET_KEY": "${TURNSTILE_SECRET_KEY:-1x0000000000000000000000000000000AA}",
+				"ZOHO_APP_PASSWORD": "${ZOHO_APP_PASSWORD:-}"
+			},
+			"depends_on": {"db": {"condition": "service_healthy"}},
+			"healthcheck": {
+				"test": ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"],
+				"interval": "10s",
+				"timeout": "5s",
+				"retries": 5,
+				"start_period": "30s"
+			}
+		},
+		"frontend": {
+			"build": {
+				"context": "./frontend",
+				"dockerfile": "Dockerfile",
+				"args": {"REACT_APP_API_URL": "${REACT_APP_API_URL:-}"}
+			},
+			"ports": ["${FRONTEND_PORT:-3000}:80"],
+			"depends_on": {"backend": {"condition": "service_healthy"}}
+		}
+	},
+	"volumes": {"postgres_data": {}}
+}
