@@ -101,3 +101,7 @@ yarn-error.log
 /generated/prisma
 
 .cursor/
+
+# Database dumps (may contain user data)
+backup*.sql
+*.dump
