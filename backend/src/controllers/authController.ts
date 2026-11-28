@@ -1,4 +1,3 @@
-import { PrismaClient } from '@prisma/client';
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
@@ -8,11 +7,12 @@ import axios from 'axios';
 import { verifyTurnstile } from '../utils/verifyRecaptcha';
 import { sendEmail } from '../utils/sendEmail';
 import { createVerificationEmailTemplate, createPasswordResetEmailTemplate } from '../utils/emailTemplates';
+import prisma from '../lib/prisma';
 
 dotenv.config();
 
-const prisma = new PrismaClient();
-export default prisma;
+// Request bodies on the POST routes are validated by zod schemas in
+// routes/auth.ts (validation/schemas.ts) before these handlers run.
 
 // Ensure JWT_SECRET exists
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -314,13 +314,13 @@ export const authController = {
   checkVerificationStatus: async (req: Request, res: Response) => {
     const { email } = req.query;
 
-    if (!email) {
+    if (typeof email !== 'string' || !email) {
       return res.status(400).json({ message: 'Email is required' });
     }
 
     try {
       const user = await prisma.user.findUnique({
-        where: { email: email as string }
+        where: { email }
       });
 
       // Return false if user doesn't exist (to prevent email enumeration)

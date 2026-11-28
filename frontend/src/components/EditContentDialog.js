@@ -59,9 +59,9 @@ const EditContentDialog = ({ open, item, onClose, onSaveSuccess }) => {
       const contentId = item.id;
 
       // Construct the request body for the POST /ratings endpoint
+      // The server identifies the user from the auth token, not the body.
       const requestBody = {
-        username: username,
-        [contentIdKey]: contentId, // Use computed property name for gameId or animeId
+        [contentIdKey]: Number(contentId), // Use computed property name for gameId or animeId
         rating: editedRating,
         status: editedStatus
       };

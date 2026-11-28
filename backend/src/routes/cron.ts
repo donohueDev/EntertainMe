@@ -1,19 +1,13 @@
 import { Router } from 'express';
 import { cronController } from '../controllers/cronController';
+import { requireCronSecret } from '../middleware/requireCronSecret';
 
 const router = Router();
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
-// This endpoint will be called by Vercel's cron job
-router.get('/', async (req, res) => {
+// This endpoint will be called by Vercel's cron job (CRON_SECRET bearer token)
+router.get('/', requireCronSecret, async (req, res) => {
     try {
-        // Verify the request is coming from Vercel
-        const authHeader = req.headers.authorization;
-        if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
-            console.warn('Unauthorized cron job attempt detected');
-            return res.status(401).json({ error: 'Unauthorized' });
-        }
-
         // Start the update process
         const startTime = Date.now();
         

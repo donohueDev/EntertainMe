@@ -87,9 +87,9 @@ const useUserContentRating = ({ contentType, contentId }) => {
         throw new Error('Unsupported content type');
       }
 
+      // The server identifies the user from the auth token, not the payload.
       const payload = {
-        username: userInfo.username,
-        [idField]: contentId,
+        [idField]: Number(contentId),
         rating,
         status,
       };

@@ -1,0 +1,71 @@
+# entertainME development environment. Two ways to use it:
+#
+#   Database only (run backend/frontend with npm on your machine):
+#     docker compose up -d db
+#
+#   Everything in Docker (database + API + frontend, with live reload):
+#     docker compose up --build
+#
+# Both modes read backend/.env, so create it first (cp backend/.env.example backend/.env).
+# See README.md for details.
+
+services:
+  db:
+    image: postgres:16
+    container_name: entertainme-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: entertainment_db
+    ports:
+      # Change the left side (e.g. "5433:5432") if you already run Postgres
+      # locally on 5432, and update DATABASE_URL in backend/.env to match.
+      - "5432:5432"
+    volumes:
+      - entertainme-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d entertainment_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: entertainme-backend
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: ./backend/.env
+    environment:
+      # Inside Docker the database is reachable as "db", not localhost.
+      # These override the values in backend/.env.
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/entertainment_db
+      NODE_ENV: development
+      PORT: 5001
+    ports:
+      - "5001:5001"
+    volumes:
+      # Live-reload source from your machine, but keep the container's own
+      # node_modules (native modules like bcrypt/Prisma are built for Linux).
+      - ./backend:/app
+      - /app/node_modules
+
+  frontend:
+    build: ./frontend
+    container_name: entertainme-frontend
+    depends_on:
+      - backend
+    environment:
+      BROWSER: none
+      # File watching through bind mounts needs polling on Windows/macOS.
+      WATCHPACK_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+
+volumes:
+  entertainme-db-data:

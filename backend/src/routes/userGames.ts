@@ -1,18 +1,24 @@
 import express from 'express';
 import { userContentController } from '../controllers/userContentController';
+import { authenticateUser, requireSameUser } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { gameRatingSchema } from '../validation/schemas';
 
 const router = express.Router();
 
-// Get games for a specific user by their ID
-router.get('/:userId/games', userContentController.getUserGames);
+// Every collection route requires a logged-in user.
+router.use(authenticateUser);
 
-// Submit or update a rating
-router.post('/ratings', userContentController.submitGameRating);
+// Get games for the logged-in user
+router.get('/:userId/games', requireSameUser, userContentController.getUserGames);
 
-// Get a specific game's data for a user
-router.get('/:userId/games/:gameId', userContentController.getUserGame);
+// Submit or update a rating (user comes from the token)
+router.post('/ratings', validateBody(gameRatingSchema), userContentController.submitGameRating);
 
-// Delete a game from user's collection
-router.delete('/:userId/games/:gameId', userContentController.deleteUserGame);
+// Get a specific game's data for the logged-in user
+router.get('/:userId/games/:gameId', requireSameUser, userContentController.getUserGame);
 
-export default router; 
+// Delete a game from the logged-in user's collection
+router.delete('/:userId/games/:gameId', requireSameUser, userContentController.deleteUserGame);
+
+export default router;

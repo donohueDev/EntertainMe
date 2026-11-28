@@ -12,7 +12,6 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "rm -rf dist && prisma generate && tsc -p tsconfig.build.json",
     "test": "jest",
-    "test-db": "ts-node src/db/testConnection.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:validate": "prisma validate",

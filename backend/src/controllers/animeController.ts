@@ -1,8 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import axios from 'axios';
 
-const prisma = new PrismaClient();
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
 export interface AnimeProducer {

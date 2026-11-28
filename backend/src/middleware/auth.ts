@@ -1,8 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is not defined in environment variables');
@@ -32,18 +30,13 @@ declare global {
 export const authenticateUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const token = req.headers.authorization?.split(' ')[1];
-    
+
     if (!token) {
       res.status(401).json({ message: 'No token provided' });
       return;
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as {
-      userId: number;
-      username: string;
-      display_name?: string | null;
-      avatar_url?: string | null;
-    };
+    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
 
     req.user = {
       id: decoded.userId,
@@ -56,4 +49,16 @@ export const authenticateUser = async (req: Request, res: Response, next: NextFu
   } catch (error) {
     res.status(401).json({ message: 'Invalid token' });
   }
+};
+
+/**
+ * For routes shaped like /:userId/...: only lets the authenticated user act
+ * on their own data. Must run after authenticateUser.
+ */
+export const requireSameUser = (req: Request, res: Response, next: NextFunction): void => {
+  if (!req.user || Number(req.params.userId) !== req.user.id) {
+    res.status(403).json({ message: 'Forbidden' });
+    return;
+  }
+  next();
 };

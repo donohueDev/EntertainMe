@@ -1,18 +1,24 @@
 import express from 'express';
 import { userContentController } from '../controllers/userContentController';
+import { authenticateUser, requireSameUser } from '../middleware/auth';
+import { validateBody } from '../middleware/validate';
+import { animeRatingSchema } from '../validation/schemas';
 
 const router = express.Router();
 
-// Get anime for a specific user by their ID
-router.get('/:userId/anime', userContentController.getUserAnimes);
+// Every collection route requires a logged-in user.
+router.use(authenticateUser);
 
-// Submit or update a rating
-router.post('/ratings', userContentController.submitAnimeRating);
+// Get anime for the logged-in user
+router.get('/:userId/anime', requireSameUser, userContentController.getUserAnimes);
 
-// Get a specific anime from the user collection
-router.get('/:userId/anime/:animeId', userContentController.getUserAnime);
+// Submit or update a rating (user comes from the token)
+router.post('/ratings', validateBody(animeRatingSchema), userContentController.submitAnimeRating);
 
-// Delete an anime from the user collection
-router.delete('/:userId/anime/:animeId', userContentController.deleteUserAnime);
+// Get a specific anime from the logged-in user's collection
+router.get('/:userId/anime/:animeId', requireSameUser, userContentController.getUserAnime);
+
+// Delete an anime from the logged-in user's collection
+router.delete('/:userId/anime/:animeId', requireSameUser, userContentController.deleteUserAnime);
 
 export default router;

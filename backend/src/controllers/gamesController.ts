@@ -1,8 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import axios from 'axios';
 
-const prisma = new PrismaClient();
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
 interface Platform {
@@ -461,23 +460,6 @@ export const gamesController = {
     }
   },
 
-  // Test database connection
-  testConnection: (_req: Request, res: Response) => {
-    try {
-      prisma.game.count()  
-        .then(count => {
-          console.log('Database connection successful, games count:', count);
-          res.json({ message: 'Database is working', gamesCount: count });
-        })
-        .catch(err => {
-          console.error('Error checking games count:', err);
-          res.status(500).json({ error: 'Database error' });
-        });
-    } catch (error) {
-      console.error('Error in test route:', error);
-      res.status(500).json({ error: 'Internal server error' });
-    }
-  },
 
   // Get game by ID
   getGameById: async (req: Request, res: Response) => {
