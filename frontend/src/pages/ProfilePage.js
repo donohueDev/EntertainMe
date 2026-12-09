@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, Checkbox, FormControlLabel, Typography, Alert, InputAdornment, IconButton } from '@mui/material';
+import { Dialog, DialogTitle, DialogContent, DialogActions, TextField, Button, /* Checkbox, FormControlLabel, (for future use) */ Typography, Alert, InputAdornment, IconButton } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useUser } from '../context/userContext';
 import axios from 'axios';

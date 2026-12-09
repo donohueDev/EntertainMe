@@ -3,7 +3,17 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY;
+// Cloudflare's public test secret: always passes, and pairs with the test site
+// key the frontend uses in development.
+const TURNSTILE_TEST_SECRET = '1x0000000000000000000000000000000AA';
+
+// Only an explicit NODE_ENV=development (or test) skips the real captcha, so a
+// deployment that forgets to set NODE_ENV never accepts test tokens.
+const useTestSecret = ['development', 'test'].includes(process.env.NODE_ENV ?? '');
+
+const TURNSTILE_SECRET_KEY = useTestSecret
+  ? TURNSTILE_TEST_SECRET
+  : process.env.TURNSTILE_SECRET_KEY;
 
 if (!TURNSTILE_SECRET_KEY) {
   throw new Error('TURNSTILE_SECRET_KEY is not defined in environment variables');

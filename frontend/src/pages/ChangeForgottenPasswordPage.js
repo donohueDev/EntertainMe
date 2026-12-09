@@ -27,7 +27,7 @@ const ChangeForgottenPasswordPage = () => {
     const [searchParams] = useSearchParams();
     const resetToken = searchParams.get('token');
     const [error, setError] = useState('');
-    const [success, setSuccess] = useState(false);
+    const [/* success (for future use) */, setSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');

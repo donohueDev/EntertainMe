@@ -1,10 +1,16 @@
 import React, { forwardRef, useImperativeHandle, useState } from 'react';
 import Turnstile from 'react-turnstile';
 
-// Defaults to Cloudflare's public test key, which always passes and works on
-// localhost. Set REACT_APP_TURNSTILE_SITE_KEY to use a real site key.
+// Development always uses Cloudflare's public test key, which always passes and
+// works on localhost. Production builds need REACT_APP_TURNSTILE_SITE_KEY.
 const TURNSTILE_SITE_KEY =
-  process.env.REACT_APP_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+  process.env.NODE_ENV === 'production'
+    ? process.env.REACT_APP_TURNSTILE_SITE_KEY
+    : '1x00000000000000000000AA';
+
+if (!TURNSTILE_SITE_KEY) {
+  console.error('REACT_APP_TURNSTILE_SITE_KEY is not set, so the captcha will not load.');
+}
 
 const TurnstileComponent = forwardRef((props, ref) => {
   const [currentToken, setCurrentToken] = useState(null);

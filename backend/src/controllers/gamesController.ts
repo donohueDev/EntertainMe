@@ -98,6 +98,173 @@ const isDuplicateGame = async (game: Game): Promise<boolean> => {
   return false;
 };
 
+// Saves a game from a RAWG details response (also used by scripts/seed)
+export const saveRawgGame = async (detailedGame: Game): Promise<void> => {
+  let esrbRatingId = null;
+  if (detailedGame.esrb_rating) {
+    const esrbRating = await prisma.esrbRating.upsert({
+      where: { id: detailedGame.esrb_rating.id },
+      create: {
+        id: detailedGame.esrb_rating.id,
+        slug: detailedGame.esrb_rating.slug,
+        name: detailedGame.esrb_rating.name
+      },
+      update: {
+        slug: detailedGame.esrb_rating.slug,
+        name: detailedGame.esrb_rating.name
+      }
+    });
+    esrbRatingId = esrbRating.id;
+  }
+  const explicitTag = detailedGame.tags?.find(tag => 
+    EXPLICIT_CONTENT_TAGS.includes(tag.slug.toLowerCase())
+  );
+  const hasExplicitTags = !!explicitTag;
+  const isExplicit = hasExplicitTags;
+  // Use compound unique for upsert
+  await prisma.game.upsert({
+    where: {
+      api_source_api_source_id: {
+        api_source: 'rawg',
+        api_source_id: detailedGame.id.toString(),
+      }
+    },
+    update: {
+      slug: detailedGame.slug,
+      name: detailedGame.name,
+      released: detailedGame.released ? new Date(detailedGame.released) : null,
+      tba: detailedGame.tba,
+      background_image: detailedGame.background_image,
+      rawg_rating: detailedGame.rating,
+      api_source: 'rawg',
+      api_source_id: detailedGame.id.toString(),
+      rating: 0,
+      rating_top: 5,
+      ratings: {},
+      ratings_count: 0,
+      reviews_count: 0,
+      added: 0,
+      added_by_status: {
+        playing: 0,
+        planned: 0,
+        completed: 0,
+        dropped: 0,
+      },
+      metacritic: detailedGame.metacritic,
+      playtime: detailedGame.playtime,
+      updated: detailedGame.updated ? new Date(detailedGame.updated) : null,
+      esrb_rating_id: esrbRatingId,
+      description_raw: detailedGame.description_raw,
+      platforms: {
+        deleteMany: {},
+        create: (detailedGame.platforms || []).map(p => ({
+          platform: {
+            connectOrCreate: {
+              where: { id: p.platform.id },
+              create: {
+                id: p.platform.id,
+                slug: p.platform.slug,
+                name: p.platform.name
+              }
+            }
+          },
+          released_at: p.released_at,
+          requirements_min: p.requirements?.minimum,
+          requirements_rec: p.requirements?.recommended
+        }))
+      },
+      tags: {
+        deleteMany: {},
+        create: (detailedGame.tags || []).map(tag => ({
+          tag: {
+            connectOrCreate: {
+              where: { slug: tag.slug },
+              create: {
+                name: tag.name,
+                slug: tag.slug
+              }
+            }
+          }
+        }))
+      },
+      adultContent: isExplicit ? {
+        upsert: {
+          create: {
+            reason: getExplicitReason(hasExplicitTags),
+            trigger_tag: explicitTag?.slug || null
+          },
+          update: {
+            reason: getExplicitReason(hasExplicitTags),
+            trigger_tag: explicitTag?.slug || null
+          }
+        }
+      } : undefined
+    },
+    create: {
+      slug: detailedGame.slug,
+      name: detailedGame.name,
+      released: detailedGame.released ? new Date(detailedGame.released) : null,
+      tba: detailedGame.tba,
+      background_image: detailedGame.background_image,
+      rawg_rating: detailedGame.rating,
+      api_source: 'rawg',
+      api_source_id: detailedGame.id.toString(),
+      rating: 0,
+      rating_top: 5,
+      ratings: {},
+      ratings_count: 0,
+      added: 0,
+      added_by_status: {
+        playing: 0,
+        planned: 0,
+        completed: 0,
+        dropped: 0,
+      },
+      metacritic: detailedGame.metacritic,
+      playtime: detailedGame.playtime,
+      updated: detailedGame.updated ? new Date(detailedGame.updated) : null,
+      esrb_rating_id: esrbRatingId,
+      description_raw: detailedGame.description_raw,
+      platforms: {
+        create: (detailedGame.platforms || []).map(p => ({
+          platform: {
+            connectOrCreate: {
+              where: { id: p.platform.id },
+              create: {
+                id: p.platform.id,
+                slug: p.platform.slug,
+                name: p.platform.name
+              }
+            }
+          },
+          released_at: p.released_at,
+          requirements_min: p.requirements?.minimum,
+          requirements_rec: p.requirements?.recommended
+        }))
+      },
+      tags: {
+        create: (detailedGame.tags || []).map(tag => ({
+          tag: {
+            connectOrCreate: {
+              where: { slug: tag.slug },
+              create: {
+                name: tag.name,
+                slug: tag.slug
+              }
+            }
+          }
+        }))
+      },
+      adultContent: isExplicit ? {
+        create: {
+          reason: getExplicitReason(hasExplicitTags),
+          trigger_tag: explicitTag?.slug || null
+        }
+      } : undefined
+    }
+  });
+};
+
 // Function to process and insert game data into the database
 const processGameData = async (game: Game): Promise<boolean> => {
   try {
@@ -118,169 +285,7 @@ const processGameData = async (game: Game): Promise<boolean> => {
       console.warn(`No detailed data found for game ID ${game.id}`);
       return false;
     }
-    let esrbRatingId = null;
-    if (detailedGame.esrb_rating) {
-      const esrbRating = await prisma.esrbRating.upsert({
-        where: { id: detailedGame.esrb_rating.id },
-        create: {
-          id: detailedGame.esrb_rating.id,
-          slug: detailedGame.esrb_rating.slug,
-          name: detailedGame.esrb_rating.name
-        },
-        update: {
-          slug: detailedGame.esrb_rating.slug,
-          name: detailedGame.esrb_rating.name
-        }
-      });
-      esrbRatingId = esrbRating.id;
-    }
-    const explicitTag = detailedGame.tags?.find(tag => 
-      EXPLICIT_CONTENT_TAGS.includes(tag.slug.toLowerCase())
-    );
-    const hasExplicitTags = !!explicitTag;
-    const isExplicit = hasExplicitTags;
-    // Use compound unique for upsert
-    await prisma.game.upsert({
-      where: {
-        api_source_api_source_id: {
-          api_source: 'rawg',
-          api_source_id: detailedGame.id.toString(),
-        }
-      },
-      update: {
-        slug: detailedGame.slug,
-        name: detailedGame.name,
-        released: detailedGame.released ? new Date(detailedGame.released) : null,
-        tba: detailedGame.tba,
-        background_image: detailedGame.background_image,
-        rawg_rating: detailedGame.rating,
-        api_source: 'rawg',
-        api_source_id: detailedGame.id.toString(),
-        rating: 0,
-        rating_top: 5,
-        ratings: {},
-        ratings_count: 0,
-        reviews_count: 0,
-        added: 0,
-        added_by_status: {
-          playing: 0,
-          planned: 0,
-          completed: 0,
-          dropped: 0,
-        },
-        metacritic: detailedGame.metacritic,
-        playtime: detailedGame.playtime,
-        updated: detailedGame.updated ? new Date(detailedGame.updated) : null,
-        esrb_rating_id: esrbRatingId,
-        description_raw: detailedGame.description_raw,
-        platforms: {
-          deleteMany: {},
-          create: (detailedGame.platforms || []).map(p => ({
-            platform: {
-              connectOrCreate: {
-                where: { id: p.platform.id },
-                create: {
-                  id: p.platform.id,
-                  slug: p.platform.slug,
-                  name: p.platform.name
-                }
-              }
-            },
-            released_at: p.released_at,
-            requirements_min: p.requirements?.minimum,
-            requirements_rec: p.requirements?.recommended
-          }))
-        },
-        tags: {
-          deleteMany: {},
-          create: (detailedGame.tags || []).map(tag => ({
-            tag: {
-              connectOrCreate: {
-                where: { slug: tag.slug },
-                create: {
-                  name: tag.name,
-                  slug: tag.slug
-                }
-              }
-            }
-          }))
-        },
-        adultContent: isExplicit ? {
-          upsert: {
-            create: {
-              reason: getExplicitReason(hasExplicitTags),
-              trigger_tag: explicitTag?.slug || null
-            },
-            update: {
-              reason: getExplicitReason(hasExplicitTags),
-              trigger_tag: explicitTag?.slug || null
-            }
-          }
-        } : undefined
-      },
-      create: {
-        slug: detailedGame.slug,
-        name: detailedGame.name,
-        released: detailedGame.released ? new Date(detailedGame.released) : null,
-        tba: detailedGame.tba,
-        background_image: detailedGame.background_image,
-        rawg_rating: detailedGame.rating,
-        api_source: 'rawg',
-        api_source_id: detailedGame.id.toString(),
-        rating: 0,
-        rating_top: 5,
-        ratings: {},
-        ratings_count: 0,
-        added: 0,
-        added_by_status: {
-          playing: 0,
-          planned: 0,
-          completed: 0,
-          dropped: 0,
-        },
-        metacritic: detailedGame.metacritic,
-        playtime: detailedGame.playtime,
-        updated: detailedGame.updated ? new Date(detailedGame.updated) : null,
-        esrb_rating_id: esrbRatingId,
-        description_raw: detailedGame.description_raw,
-        platforms: {
-          create: (detailedGame.platforms || []).map(p => ({
-            platform: {
-              connectOrCreate: {
-                where: { id: p.platform.id },
-                create: {
-                  id: p.platform.id,
-                  slug: p.platform.slug,
-                  name: p.platform.name
-                }
-              }
-            },
-            released_at: p.released_at,
-            requirements_min: p.requirements?.minimum,
-            requirements_rec: p.requirements?.recommended
-          }))
-        },
-        tags: {
-          create: (detailedGame.tags || []).map(tag => ({
-            tag: {
-              connectOrCreate: {
-                where: { slug: tag.slug },
-                create: {
-                  name: tag.name,
-                  slug: tag.slug
-                }
-              }
-            }
-          }))
-        },
-        adultContent: isExplicit ? {
-          create: {
-            reason: getExplicitReason(hasExplicitTags),
-            trigger_tag: explicitTag?.slug || null
-          }
-        } : undefined
-      }
-    });
+    await saveRawgGame(detailedGame);
     if (NODE_ENV !== 'production') {
       console.log(`Processed: ${detailedGame.name}`);
     }

@@ -24,7 +24,7 @@
 
 ### 🌐 External services
 - [RAWG](https://rawg.io/apidocs) for game data
-- [Jikan](https://jikan.moe/) for anime data (no key required)
+- [Tenrai](https://tenrai.org/) for anime data (no key required)
 - [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) for bot protection on login/register
 - Google OAuth for "Sign in with Google" (optional)
 
@@ -102,7 +102,7 @@ $b = New-Object byte[] 64; [Security.Cryptography.RandomNumberGenerator]::Create
 node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 ```
 
-Leave `DATABASE_URL` as it is: the default already matches the Docker database. Keep `TURNSTILE_SECRET_KEY` at its default too. It is Cloudflare's public test secret, which always passes and matches the test site key the frontend uses by default. Email and Google sign-in are optional; see [Optional features](#optional-features).
+Leave `DATABASE_URL` as it is: the default already matches the Docker database. You can ignore `TURNSTILE_SECRET_KEY` too: development always uses Cloudflare's public test keys, whatever it is set to. Email and Google sign-in are optional; see [Optional features](#optional-features).
 
 > The `.env` file must live in `backend/`, not the repository root: the server, the Prisma CLI and Docker Compose all read it from there.
 
@@ -204,7 +204,7 @@ Emails are sent through Zoho SMTP (`smtp.zoho.com`, see `backend/src/utils/sendE
 
 ### Real Turnstile keys
 
-The default test keys always pass. To test the real captcha, create a Turnstile widget for `localhost` in the Cloudflare dashboard, put its secret in `TURNSTILE_SECRET_KEY`, and start the frontend with `REACT_APP_TURNSTILE_SITE_KEY=<site key>` (for Docker, add it under the frontend's `environment:` in `docker-compose.yml`).
+Development always uses Cloudflare's test keys, which always pass. Production needs a real Turnstile widget from the Cloudflare dashboard: set `TURNSTILE_SECRET_KEY` on the API host, and set `REACT_APP_TURNSTILE_SITE_KEY` on the frontend host before it builds.
 
 ---
 

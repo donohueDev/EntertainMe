@@ -203,9 +203,9 @@ const insertAnimeIntoDatabase = async (anime: Anime): Promise<void> => {
 const allowedAnimeTypes = ["tv", "movie", "ova", "special", "ona", "tv_special"];
 
 // Function to process and insert anime data into the database
-const processAnimeData = async (anime: any): Promise<boolean> => {
+export const processAnimeData = async (anime: any): Promise<boolean> => {
     try {
-        // Accept either id or mal_id for compatibility with Jikan API
+        // Accept either id or mal_id for compatibility with Tenrai (Jikan-format) responses
         const animeId = anime.id || anime.mal_id;
         // Create a unique slug by appending the MAL ID
         const baseSlug = anime.slug || anime.title?.toLowerCase().replace(/[^a-zA-Z0-9]+/g, '-');
@@ -213,6 +213,7 @@ const processAnimeData = async (anime: any): Promise<boolean> => {
         const animeTitle = anime.title;
         
         // Set api source fields first
+        // Stays 'jikan' although data now comes from Tenrai: it keys existing rows
         anime.api_source = 'jikan';
         anime.api_source_id = animeId?.toString() || '';
 
@@ -338,7 +339,7 @@ export const animeController = {
 
                 while (retryCount < maxRetries && !success) {
                     try {
-                        const response = await axios.get<{ data: Anime[] }>('https://api.jikan.moe/v4/anime', {
+                        const response = await axios.get<{ data: Anime[] }>('https://api.tenrai.org/v1/anime', {
                             params: {
                                 page,
                                 limit: pageSize,
@@ -567,7 +568,7 @@ export const animeController = {
             // Keep fetching pages until we have 100 non-adult anime or run out of results
             while (topAnimeList.length < 100 && hasNextPage) {
                 const { data: pageData } = await axios.get<{ data: Anime[]; pagination: { has_next_page: boolean } }>(
-                    `https://api.jikan.moe/v4/top/anime?limit=25&page=${page}&sfw=true&filter=bypopularity`
+                    `https://api.tenrai.org/v1/top/anime?limit=25&page=${page}&sfw=true&filter=bypopularity`
                 );
                 if (!pageData || !pageData.data || pageData.data.length === 0) break;
                 for (const anime of pageData.data) {

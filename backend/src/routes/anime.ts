@@ -4,7 +4,7 @@ import { requireCronSecret } from "../middleware/requireCronSecret";
 
 const router = express.Router();
 
-// Maintenance: fetch and insert anime from the Jikan API (cron secret in production)
+// Maintenance: fetch and insert anime from the Tenrai API (cron secret in production)
 router.post("/anime", requireCronSecret, animeController.loadAnimeFromApi);
 
 // GET all anime

@@ -8,6 +8,8 @@
     "dev": "npm run dev --prefix backend"
   },
   "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21",
     "react-turnstile": "^1.1.4"
   }
 }

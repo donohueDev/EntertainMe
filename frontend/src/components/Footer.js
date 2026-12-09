@@ -27,8 +27,8 @@ const Footer = () => {
       </Typography>
       <Typography variant="body2" color="#999" align="center">
         Anime data provided by{' '}
-        <Link href="https://jikan.moe/" target="_blank" rel="noopener" color="primary">
-          Jikan API
+        <Link href="https://tenrai.org/" target="_blank" rel="noopener" color="primary">
+          Tenrai API
         </Link>
       </Typography>
       <Typography variant="body2" color="#666" align="center" sx={{ mt: 1 }}>
