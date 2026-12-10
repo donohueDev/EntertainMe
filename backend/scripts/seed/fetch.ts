@@ -6,9 +6,9 @@ import fs from 'fs';
 import path from 'path';
 import { ANIME_DIR, GAMES_DIR, LISTS_DIR, readJson, run, writeJson } from './common';
 
-const GAME_COUNT = 100;
+const GAME_COUNT = Number(process.env.SEED_GAME_COUNT) || 100;
 const GAME_PAGE_SIZE = 40;
-const ANIME_PAGES = 8; // 25 per page
+const ANIME_PAGES = Number(process.env.SEED_ANIME_PAGES) || 8; // 25 per page
 const MAX_ATTEMPTS = 3;
 
 let calls = 0;
@@ -45,7 +45,6 @@ const fetchGames = async (): Promise<void> => {
         page,
         page_size: GAME_PAGE_SIZE,
         ordering: '-ratings_count',
-        exclude_parents: true,
         exclude_additions: true,
       }, 250);
       // Only the IDs: RAWG's "next" link contains the API key.

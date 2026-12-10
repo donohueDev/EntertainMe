@@ -13,6 +13,7 @@
     "build": "rm -rf dist && prisma generate && tsc -p tsconfig.build.json",
     "seed:fetch": "ts-node --transpile-only scripts/seed/fetch.ts",
     "db:seed": "ts-node --transpile-only scripts/seed/seed.ts",
+    "db:catalog": "ts-node --transpile-only scripts/seed/catalog.ts",
     "db:rebuild": "ts-node --transpile-only scripts/seed/rebuild.ts",
     "test": "jest",
     "prisma:generate": "prisma generate",

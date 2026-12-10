@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import axios from 'axios';
+import { normalizeSearchQuery, searchAnimeTitles } from '../services/search';
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
@@ -493,34 +494,12 @@ export const animeController = {
     // Search anime by query
     searchAnime: async (req: Request, res: Response) => {
         try {
-            const { query } = req.query;
-            
+            const query = normalizeSearchQuery(req.query.query);
             if (!query) {
                 return res.status(400).json({ error: 'Search query is required' });
             }
 
-            const searchQuery = Array.isArray(query) ? query[0] : query;
-            if (typeof searchQuery !== 'string') {
-                return res.status(400).json({ error: 'Search query must be a string' });
-            }
-
-            const animeList = await prisma.anime.findMany({
-                where: {
-                    OR: [
-                        { title: { contains: searchQuery, mode: 'insensitive' } },
-                        { title_english: { contains: searchQuery, mode: 'insensitive' } },
-                        { title_japanese: { contains: searchQuery, mode: 'insensitive' } }
-                    ],
-                },
-                orderBy: {
-                    rating: 'desc'
-                }
-            });
-
-            if (NODE_ENV !== 'production') {
-                console.log(`Search results: ${animeList.length} for query: ${searchQuery}`);
-            }
-
+            const animeList = await searchAnimeTitles(query);
             res.json(animeList);
         } catch (error) {
             console.error('Search error:', error instanceof Error ? error.message : 'Unknown error');

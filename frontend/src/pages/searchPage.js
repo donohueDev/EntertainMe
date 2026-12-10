@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import API_BASE_URL from '../config';
@@ -16,85 +16,51 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 
-// Calculate how relevant a result is to the search query
-const calculateRelevanceScore = (title, query) => {
-  const normalizedTitle = title.toLowerCase();
-  const normalizedQuery = query.toLowerCase();
-
-  // Exact match gets highest score
-  if (normalizedTitle === normalizedQuery) return 100;
-  
-  // Start of title match gets high score
-  if (normalizedTitle.startsWith(normalizedQuery)) return 80;
-
-  // Word boundary match gets medium score
-  if (normalizedTitle.includes(` ${normalizedQuery}`)) return 60;
-
-  // Contains match gets lower score
-  if (normalizedTitle.includes(normalizedQuery)) return 40;
-
-  // Partial word match gets lowest score
-  return 20;
-};
+// Wait for a pause in typing before searching
+const SEARCH_DELAY_MS = 300;
 
 const SearchPage = () => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [searchedText, setSearchedText] = useState('');
   const navigate = useNavigate();
 
-  const handleSearch = async (text) => {
-    setQuery(text);
-
-    if (text.trim().length === 0) {
+  useEffect(() => {
+    const text = query.trim();
+    if (!text) {
       setResults([]);
-      return;
+      setSearchedText('');
+      return undefined;
     }
 
-    try {
-      const response = await axios.get(`${API_BASE_URL}/api/games/search`, {
-        params: { query: text },
-      });
-      const animeResponse = await axios.get(`${API_BASE_URL}/api/anime/search`, {
-        params: { query: text },
-      });
+    // Cancelled when the query changes, so old responses never replace new ones
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const search = async (type, nameField) => {
+        const { data } = await axios.get(`${API_BASE_URL}/api/${type === 'game' ? 'games' : 'anime'}/search`, {
+          params: { query: text },
+          signal: controller.signal,
+        });
+        return data.map((item, rank) => ({ ...item, type, rank, displayName: item[nameField] }));
+      };
 
-      // Filter out any null or undefined results before combining
-      const validGameResults = response.data.filter(item => item != null)
-        .map(game => ({ 
-          ...game, 
-          type: 'game',
-          displayName: game.name,
-          // Calculate relevance score based on exact matches and position of query in name
-          relevance: calculateRelevanceScore(game.name, text)
-        }))
-        .slice(0, 5); // Limit to top 5 games
+      try {
+        const [games, anime] = await Promise.all([search('game', 'name'), search('anime', 'title')]);
+        if (controller.signal.aborted) return;
+        // The API already ranks each list; merge them best-first, alternating on ties
+        setResults([...games, ...anime].sort((a, b) => b.relevance - a.relevance || a.rank - b.rank).slice(0, 10));
+        setSearchedText(text);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error('Error fetching search results:', error);
+      }
+    }, SEARCH_DELAY_MS);
 
-      const validAnimeResults = animeResponse.data.filter(item => item != null)
-        .map(anime => ({ 
-          ...anime, 
-          type: 'anime',
-          displayName: anime.title,
-          relevance: calculateRelevanceScore(anime.title, text)
-        }))
-        .slice(0, 5); // Limit to top 5 anime
-
-      // Combine and sort by relevance score
-      const combinedResults = [...validGameResults, ...validAnimeResults]
-        .sort((a, b) => {
-          // First sort by relevance score
-          if (b.relevance !== a.relevance) {
-            return b.relevance - a.relevance;
-          }
-          // If same relevance, sort alphabetically
-          return a.displayName.localeCompare(b.displayName);
-        })
-        .slice(0, 10); // Show max 10 total results
-
-      setResults(combinedResults);
-    } catch (error) {
-      console.error('Error fetching search results:', error);
-    }
-  };
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query]);
 
   const handleItemClick = (item) => {
     if (item.type === 'game') {
@@ -147,7 +113,7 @@ const SearchPage = () => {
             variant="outlined"
             placeholder="Search for games, anime, and more..."
             value={query}
-            onChange={(e) => handleSearch(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -218,7 +184,7 @@ const SearchPage = () => {
               </ListItemButton>
             </ListItem>
           ))}
-          {query.length > 0 && results.length === 0 && (
+          {query.trim() && searchedText === query.trim() && results.length === 0 && (
             <Typography 
               variant="body1" 
               align="center" 

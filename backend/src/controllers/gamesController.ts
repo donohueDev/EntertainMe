@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
 import axios from 'axios';
+import { normalizeSearchQuery, searchGameTitles } from '../services/search';
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
@@ -138,18 +139,8 @@ export const saveRawgGame = async (detailedGame: Game): Promise<void> => {
       rawg_rating: detailedGame.rating,
       api_source: 'rawg',
       api_source_id: detailedGame.id.toString(),
-      rating: 0,
-      rating_top: 5,
-      ratings: {},
-      ratings_count: 0,
-      reviews_count: 0,
-      added: 0,
-      added_by_status: {
-        playing: 0,
-        planned: 0,
-        completed: 0,
-        dropped: 0,
-      },
+      // Site ratings are left out on purpose: they belong to our users, so
+      // importing a game again must not reset them.
       metacritic: detailedGame.metacritic,
       playtime: detailedGame.playtime,
       updated: detailedGame.updated ? new Date(detailedGame.updated) : null,
@@ -435,29 +426,12 @@ export const gamesController = {
   // Search gameCollection
   searchGames: async (req: Request, res: Response) => {
     try {
-      const { query } = req.query;
-      
+      const query = normalizeSearchQuery(req.query.query);
       if (!query) {
         return res.status(400).json({ error: 'Search query is required' });
       }
 
-      // Ensure query is a string
-      const searchQuery = Array.isArray(query) ? query[0] : query;
-      if (typeof searchQuery !== 'string') {
-        return res.status(400).json({ error: 'Search query must be a string' });
-      }
-
-      const games = await prisma.game.findMany({  
-        where: {
-          OR: [
-            { name: { contains: searchQuery, mode: 'insensitive' } },
-            { slug: { contains: searchQuery, mode: 'insensitive' } }
-          ]
-        },
-        orderBy: { rating: 'desc' }
-      });
-      
-      console.log('Found games:', games.length);
+      const games = await searchGameTitles(query);
       res.json(games);
     } catch (error) {
       console.error('Error searching games:', error);
