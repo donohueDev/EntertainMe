@@ -62,7 +62,8 @@ const HomePage = () => {
       const { data, timestamp } = JSON.parse(cachedData);
       const isExpired = Date.now() - timestamp > CACHE_DURATION;
 
-      if (isExpired) {
+      // Never reuse an empty list: it would hide new titles until it expired
+      if (isExpired || !data?.length) {
         localStorage.removeItem(key);
         return null;
       }
@@ -70,6 +71,7 @@ const HomePage = () => {
     };
 
     const setCachedData = (key, data) => {
+      if (!data?.length) return;
       const cacheObject = {
         data,
         timestamp: Date.now(),
