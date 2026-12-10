@@ -1,8 +1,10 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import dotenv from 'dotenv';
 import path from 'path';
 import prisma from './lib/prisma';
+import { globalLimit } from './middleware/rateLimit';
 import RAWGGamesRouter from './routes/games';
 import authRouter from './routes/auth';
 import userGames from './routes/userGames';
@@ -22,6 +24,9 @@ const app = express();
 const PORT = process.env.PORT ?? 5001;
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
+// Security headers. Also stops advertising that this is an Express server.
+app.use(helmet());
+
 // Add request logging middleware only for non-production environments
 if (NODE_ENV !== 'production') {
   app.use((req, res, next) => {
@@ -30,50 +35,37 @@ if (NODE_ENV !== 'production') {
   });
 }
 
-// Configure CORS
+// Configure CORS. Only list sites we control: anyone can create a *.vercel.app
+// address, so preview URLs must be added by name in CORS_ORIGINS.
 const allowedOrigins =
   NODE_ENV === 'production'
     ? [
-        'https://entertainmentme.onrender.com',
-        'http://localhost:3000',
         'https://entertain-me-chi.vercel.app',
         'https://www.entertainme.pro',
-        'https://entertainme.pro'
+        'https://entertainme.pro',
+        ...(process.env.CORS_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
       ]
     : ['http://localhost:3000'];
 
-// Add support for Vercel preview URLs
-const isVercelPreview = (origin: string | undefined) => {
-  if (!origin) return false;
-  return origin.match(/https:\/\/.*--.*\.vercel\.app$/) !== null ||
-         origin.match(/https:\/\/.*-[a-z0-9]+-[a-z0-9]+\.vercel\.app$/) !== null;
-};
-
 app.use(
   cors({
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || isVercelPreview(origin)) {
-        return callback(null, true);
-      }
-      // Only log CORS errors in development
-      if (NODE_ENV !== 'production') {
-        console.warn(`CORS blocked request from origin: ${origin}`);
-      }
-      return callback(new Error(`Origin ${origin} not allowed by CORS`));
-    },
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true,
     optionsSuccessStatus: 204,
     maxAge: 86400
   })
 );
 
-// Handle preflight requests explicitly
-app.options('*', cors());
+// Keep-alive checks skip the rate limit
+app.get('/ping', (req, res) => {
+  res.status(200).send('pong');
+});
+
+app.use(globalLimit);
 
 // Middleware
-app.use(express.json());
+app.use(express.json({ limit: '50kb' }));
 
 // Set up the routes
 app.use('/api/games', RAWGGamesRouter);
@@ -90,26 +82,25 @@ app.use('/api/cron', cronRouter);
 
 // Health check route
 app.get('/health', (req, res) => {
-  res.json({ status: 'ok', environment: NODE_ENV });
-});
-
-// Ping route to keep service alive
-app.get('/ping', (req, res) => {
-  res.status(200).send('pong');
+  res.json({ status: 'ok' });
 });
 
 // Basic route
 app.get('/', (req, res) => {
   res.json({
-    message: 'Welcome to the Entertainment API',
-    environment: NODE_ENV,
-    version: process.env.npm_package_version ?? '1.0.0'
+    message: 'Welcome to the Entertainment API'
   });
 });
 
 // Error handling middleware: must be registered after all routes so that
 // errors thrown or passed via next(err) in those routes reach it.
-app.use((err: Error, req: express.Request, res: express.Response, next: express.NextFunction) => {
+app.use((err: Error & { status?: number }, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  // Bad requests (malformed JSON, body too large) are the sender's mistake
+  if (err.status && err.status >= 400 && err.status < 500) {
+    res.status(err.status).json({ message: 'Invalid request' });
+    return;
+  }
+
   // Log error details in any environment, but clean them up for production
   const errorDetails = {
     message: err.message,

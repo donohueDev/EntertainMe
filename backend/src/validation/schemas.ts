@@ -13,7 +13,7 @@ const password = z
   .regex(/[0-9]/, 'Password must contain a number')
   .regex(/[!@$%]/, 'Password must contain one of ! @ $ %');
 
-const email = z.string().trim().email('Invalid email address').max(254);
+const email = z.string().trim().email('Invalid email address').max(254).transform((e) => e.toLowerCase());
 const token = z.string().min(1).max(256);
 const recaptchaToken = z.string().min(1, 'Captcha token is required').max(4096);
 
@@ -30,6 +30,8 @@ export const verifyEmailSchema = z.object({ token });
 export const emailOnlySchema = z.object({ email });
 export const forgotPasswordSchema = z.object({ email, recaptchaToken });
 export const verifyPasswordResetSchema = z.object({ token, newPassword: password, recaptchaToken });
+
+export const googleExchangeSchema = z.object({ code: z.string().regex(/^[a-f0-9]{64}$/, 'Invalid code') });
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
@@ -50,6 +52,7 @@ const status = z
   .string()
   .trim()
   .max(30)
+  .regex(/^[a-zA-Z -]*$/, 'Invalid status')
   .nullable()
   .optional()
   .transform((s) => (s ? s : null));
@@ -63,6 +66,28 @@ const review = z
   .nullable()
   .optional()
   .transform((s) => (s === '' ? null : s));
+
+const blankToNull = (value: string | null | undefined) => (value === '' ? null : value);
+
+// Web links only: rejects javascript: and data: URLs.
+const webUrl = z
+  .union([z.literal(''), z.string().trim().max(500).regex(/^https?:\/\/[^\s<>"']+$/i, 'Must be a link starting with http:// or https://')])
+  .nullable()
+  .optional()
+  .transform(blankToNull);
+
+const optionalText = (max: number, label: string) =>
+  z.string().trim().max(max, `${label} must be at most ${max} characters`).nullable().optional().transform(blankToNull);
+
+// Fields not listed here are dropped, so a request can't set anything else.
+export const profileUpdateSchema = z.object({
+  display_name: optionalText(50, 'Display name'),
+  avatar_url: webUrl,
+  bio: optionalText(500, 'Bio'),
+  location: optionalText(100, 'Location'),
+  website: webUrl,
+});
+
 const contentId = z.number().int().positive();
 
 export const gameRatingSchema = z.object({ gameId: contentId, rating, status, review });

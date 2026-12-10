@@ -58,11 +58,21 @@ const useUserContentRating = ({ contentType, contentId }) => {
     }
   }, [userContentData]);
 
-  // Handle rating submission
+  // What the user has saved for this title, or null if nothing yet
+  const savedEntry =
+    userContentData && (userContentData.user_status || userContentData.user_rating || userContentData.user_review)
+      ? {
+          status: normalizeStatus(userContentData.user_status),
+          rating: userContentData.user_rating || 0,
+          review: userContentData.user_review || '',
+        }
+      : null;
+
+  // Handle rating submission. Resolves to true if it was saved.
   const submitRating = useCallback(async () => {
     if (!isAuthenticated) {
       navigate('/account');
-      return;
+      return false;
     }
 
     setLoading(true);
@@ -111,7 +121,7 @@ const useUserContentRating = ({ contentType, contentId }) => {
         ...userContentData,
         user_rating: rating,
         user_status: status,
-        user_review: review,
+        user_review: review.trim(),
       };
       setUserContentData(newData);
 
@@ -119,9 +129,11 @@ const useUserContentRating = ({ contentType, contentId }) => {
       invalidateUserDataCache(userInfo.userId, contentType, contentId);
       
       setSuccess(true);
+      return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to submit rating. Please try again.');
       setSuccess(false);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -136,8 +148,10 @@ const useUserContentRating = ({ contentType, contentId }) => {
     review,
     setReview,
     userContentData,
+    savedEntry,
     
     // Loading states
+    loadingEntry: contentLoading,
     loading: contentLoading || loading,
     
     // Errors

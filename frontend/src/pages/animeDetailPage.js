@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useUser } from '../context/userContext';
 import API_BASE_URL from '../config';
+import { animeSchema } from '../utils/apiSchemas';
 import {
   Box,
   Card,
@@ -67,8 +68,8 @@ const AnimeDetailPage = () => {
     data: anime,
     loading: animeLoading
   } = useFetchDetails(
-    initialAnime?.slug ? `${API_BASE_URL}/api/anime/${initialAnime.slug}` : null,
-    { initialData: initialAnime, dependencies: [initialAnime?.slug] }
+    initialAnime?.slug ? `${API_BASE_URL}/api/anime/${encodeURIComponent(initialAnime.slug)}` : null,
+    { schema: animeSchema, initialData: initialAnime, dependencies: [initialAnime?.slug] }
   );
 
   // Use the comprehensive rating hook
@@ -85,7 +86,9 @@ const AnimeDetailPage = () => {
     success: ratingSuccess,
     setSuccess: setRatingSuccess,
     submitRating,
-    updateUserContentState
+    updateUserContentState,
+    savedEntry,
+    loadingEntry
   } = useUserContentRating({
     contentType: 'anime',
     contentId: anime?.id
@@ -530,6 +533,9 @@ const AnimeDetailPage = () => {
               review={review}
               setReview={setReview}
               loading={ratingLoading}
+              savedEntry={savedEntry}
+              loadingEntry={loadingEntry}
+              onCancel={updateUserContentState}
               onSubmit={submitRating}
               error={ratingError}
               setError={setRatingError}

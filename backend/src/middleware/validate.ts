@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema } from 'zod';
+import { ZodType } from 'zod';
 
 /**
  * Validates req.body against a zod schema and replaces it with the parsed
@@ -7,12 +7,12 @@ import { ZodSchema } from 'zod';
  * injection (e.g. sending `{ "token": { "not": "x" } }` instead of a string).
  */
 export const validateBody =
-  (schema: ZodSchema) => (req: Request, res: Response, next: NextFunction): void => {
+  (schema: ZodType) => (req: Request, res: Response, next: NextFunction): void => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
       res.status(400).json({
-        message: result.error.errors[0]?.message ?? 'Invalid input',
-        errors: result.error.errors,
+        message: result.error.issues[0]?.message ?? 'Invalid input',
+        errors: result.error.issues.map(({ path, message }) => ({ path, message })),
       });
       return;
     }

@@ -1,6 +1,11 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import axios from 'axios';
+import { jwtDecode } from 'jwt-decode';
+import API_BASE_URL from '../config';
+import { OAUTH_NONCE_KEY } from '../components/GoogleOAuthButton';
 import { useUser } from '../context/userContext';
+import { parseApi, sessionSchema } from '../utils/apiSchemas';
 import { Container, Box, CircularProgress, Typography } from '@mui/material';
 
 const OAuthCallback = () => {
@@ -8,37 +13,32 @@ const OAuthCallback = () => {
   const location = useLocation();
   const { login } = useUser();
 
+  const started = useRef(false); // the code only works once
+
   useEffect(() => {
-    const processOAuthToken = async () => {
-      const params = new URLSearchParams(location.search);
-      const token = params.get('token');
+    if (started.current) return;
+    started.current = true;
 
-      if (!token) {
-        console.error('No token found in URL');
-        navigate('/auth/login', { replace: true });
-        return;
-      }
-
+    const finishSignIn = async () => {
       try {
-        // Process the token
-        login(token, {});
-        
-        // Get user info from token
-        const userInfo = JSON.parse(atob(token.split('.')[1]));
-        
-        if (!userInfo.userId || !userInfo.username) {
-          throw new Error('Invalid user information in token');
+        const params = new URLSearchParams(location.hash.slice(1));
+        const nonce = sessionStorage.getItem(OAUTH_NONCE_KEY);
+        sessionStorage.removeItem(OAUTH_NONCE_KEY);
+        if (!nonce || params.get('nonce') !== nonce) {
+          throw new Error('Sign-in was not started in this browser');
         }
-        
-        // Navigate to dashboard
-        navigate(`/user/${userInfo.username}/dashboard`, { replace: true });
+
+        const response = await axios.post(`${API_BASE_URL}/api/auth/google/exchange`, { code: params.get('code') });
+        const { token } = parseApi(sessionSchema, response.data);
+        login(token, {});
+        navigate(`/user/${jwtDecode(token).username}/dashboard`, { replace: true });
       } catch (error) {
-        console.error('Error processing OAuth token:', error);
-        navigate('/auth/login', { replace: true });
+        console.error('Google sign-in failed:', error.message);
+        navigate('/auth/login?error=google', { replace: true });
       }
     };
 
-    processOAuthToken();
+    finishSignIn();
   }, [location, login, navigate]);
 
   return (

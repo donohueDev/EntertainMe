@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import API_BASE_URL from '../config';
+import { animeSearchSchema, gameSearchSchema, parseApi } from '../utils/apiSchemas';
 import {
   Container,
   Box,
@@ -41,7 +42,8 @@ const SearchPage = () => {
           params: { query: text },
           signal: controller.signal,
         });
-        return data.map((item, rank) => ({ ...item, type, rank, displayName: item[nameField] }));
+        const items = parseApi(type === 'game' ? gameSearchSchema : animeSearchSchema, data);
+        return items.map((item, rank) => ({ ...item, type, rank, displayName: item[nameField] }));
       };
 
       try {
@@ -52,7 +54,7 @@ const SearchPage = () => {
         setSearchedText(text);
       } catch (error) {
         if (controller.signal.aborted) return;
-        console.error('Error fetching search results:', error);
+        console.error('Error fetching search results:', error.message);
       }
     }, SEARCH_DELAY_MS);
 

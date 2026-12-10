@@ -5,6 +5,7 @@ import { useUser } from '../context/userContext';
 import axios from 'axios';
 import isValidPassword from '../utils/isValidPassword';
 import API_BASE_URL from '../config';
+import { parseApi, profileSchema, profileUpdateSchema, sessionSchema } from '../utils/apiSchemas';
 import {
   Container,
   Box,
@@ -19,7 +20,7 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 const ProfilePage = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { getUserInfo, updateUserInfo } = useUser();
+  const { getUserInfo, setToken } = useUser();
   const isNewUser = location.state?.isNewUser;
 
   const [profile, setProfile] = useState({
@@ -61,10 +62,10 @@ const ProfilePage = () => {
           }
         });
 
-        setProfile(response.data);
+        setProfile(parseApi(profileSchema, response.data));
       } catch (error) {
         setErrorMessage('Failed to load profile data');
-        console.error('Error loading profile:', error);
+        console.error('Error loading profile:', error.message);
       } finally {
         setIsLoading(false);
       }
@@ -96,24 +97,17 @@ const ProfilePage = () => {
           })
       );
 
-      console.log('Raw avatar_url value:', profile.avatar_url);
-      console.log('Filtered profile data:', filteredProfile);
-
       const response = await axios.patch(
         `${API_BASE_URL}/api/profile`,
         filteredProfile,
         { headers: { 'Authorization': `Bearer ${userInfo.token}` } }
       );
 
-      console.log('Profile update response:', response.data);
+      const updated = parseApi(profileUpdateSchema, response.data);
       setSuccessMessage('Profile updated successfully');
       
-      // Update the user context with the new token and user info
-      localStorage.setItem('token', response.data.token);
-      updateUserInfo({
-        display_name: response.data.display_name,
-        avatar_url: response.data.avatar_url
-      });
+      // The new token carries the updated name and picture
+      setToken(updated.token);
       
       // If this is a new user, redirect to dashboard after profile setup
       if (isNewUser) {
@@ -122,8 +116,7 @@ const ProfilePage = () => {
         }, 1500);
       }
     } catch (error) {
-      console.error('Full error object:', error);
-      console.error('Error response data:', error.response?.data);
+      console.error('Failed to update profile:', error.message);
       
       // Handle validation errors
       if (error.response?.data?.errors) {
@@ -156,13 +149,15 @@ const ProfilePage = () => {
       return;
     }
     try {
-      await axios.post(`${API_BASE_URL}/api/auth/change-password`, {
+      const response = await axios.post(`${API_BASE_URL}/api/auth/change-password`, {
         currentPassword,
         newPassword,
         // logoutOtherDevices,
       }, {
         headers: { Authorization: `Bearer ${getUserInfo().token}` }
       });
+      // Changing the password ends old sessions, so switch to the new token
+      setToken(parseApi(sessionSchema, response.data).token);
       setPasswordSuccess("Password changed successfully.");
       setCurrentPassword('');
       setNewPassword('');

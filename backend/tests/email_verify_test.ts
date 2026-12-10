@@ -16,6 +16,9 @@ jest.mock('../src/utils/verifyRecaptcha', () => ({
 
 const prisma = new PrismaClient();
 
+// Only the emailed copy of a token is usable; the database stores a hash.
+const emailedToken = () => (sendEmail as jest.Mock).mock.calls.at(-1)[0].text.match(/token=([a-f0-9]+)/)[1];
+
 describe('Email Verification Tests', () => {
   let testUser = {
     email: 'test@example.com',
@@ -87,11 +90,7 @@ describe('Email Verification Tests', () => {
     let verificationToken: string;
 
     beforeAll(async () => {
-      // Get the verification token
-      const user = await prisma.user.findUnique({
-        where: { email: testUser.email }
-      });
-      verificationToken = user?.verification_token || '';
+      verificationToken = emailedToken();
     });
 
     it('should verify email with valid token', async () => {
@@ -159,6 +158,7 @@ describe('Email Verification Tests', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.message).toContain('sent if account exists');
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // sent after the response
       expect(sendEmail).toHaveBeenCalled();
 
       // Verify new token was generated
@@ -168,22 +168,14 @@ describe('Email Verification Tests', () => {
       expect(user?.verification_token).toBeTruthy();
     });
 
-    it('should report a failed resend instead of claiming success', async () => {
-      (sendEmail as jest.Mock).mockResolvedValueOnce(false);
-      const response = await request(app)
-        .post('/api/auth/resend-verification')
-        .send({ email: newTestUser.email });
-
-      expect(response.status).toBe(503);
-    });
-
-    it('should report a failed password reset email', async () => {
-      (sendEmail as jest.Mock).mockResolvedValueOnce(false);
-      const response = await request(app)
-        .post('/api/auth/forgot-password')
-        .send({ email: newTestUser.email, recaptchaToken: 'valid-token' });
-
-      expect(response.status).toBe(503);
+    it('should not reveal whether an account exists', async () => {
+      const ask = async (path: string, email: string) => {
+        const { status, body } = await request(app).post(path).send({ email, recaptchaToken: 'valid-token' });
+        return { status, body };
+      };
+      for (const path of ['/api/auth/resend-verification', '/api/auth/forgot-password']) {
+        expect(await ask(path, newTestUser.email)).toEqual(await ask(path, 'nobody-here@example.com'));
+      }
     });
 
     it('should still create the account when the email fails', async () => {
@@ -207,12 +199,15 @@ describe('Email Verification Tests', () => {
         data: { email_verified: true }
       });
 
+      await new Promise((resolve) => setTimeout(resolve, 500)); // let earlier emails finish
+      (sendEmail as jest.Mock).mockClear();
       const response = await request(app)
         .post('/api/auth/resend-verification')
         .send({ email: newTestUser.email });
 
-      expect(response.status).toBe(400);
-      expect(response.body.message).toContain('already verified');
+      expect(response.status).toBe(200);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      expect(sendEmail).not.toHaveBeenCalled();
     });
   });
 });

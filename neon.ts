@@ -2,7 +2,7 @@ import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
   // Declare your Neon services here
-  auth: true,
+  auth: false, // No Neon Auth service needed for this project
   // Branch policy: per-branch tuning
   branch: (branch) => {
     if (branch.isDefault) {

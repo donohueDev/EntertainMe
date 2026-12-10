@@ -1,11 +1,17 @@
-const GOOGLE_AUTH_URL =
-  process.env.NODE_ENV === 'production'
-    ? 'https://entertainment-reviews-api.onrender.com/api/auth/google-auth'
-    : 'http://localhost:5001/api/auth/google-auth';
+import API_BASE_URL from '../config';
+
+// Random value checked when sign-in returns (pages/OAuthCallback.js), so a link
+// from someone else can't log this browser into their account.
+export const OAUTH_NONCE_KEY = 'oauthNonce';
+
+const createNonce = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
 
 export default function GoogleOAuthButton({ style }) {
   const handleLogin = () => {
-    window.location.href = GOOGLE_AUTH_URL;
+    const nonce = createNonce();
+    sessionStorage.setItem(OAUTH_NONCE_KEY, nonce);
+    window.location.href = `${API_BASE_URL}/api/auth/google-auth?nonce=${nonce}`;
   };
 
   return (

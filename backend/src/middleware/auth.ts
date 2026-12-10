@@ -1,17 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET is not defined in environment variables');
-}
-
-interface JwtPayload {
-  userId: number;
-  username: string;
-  display_name?: string | null;
-  avatar_url?: string | null;
-}
+import prisma from '../lib/prisma';
+import { SessionPayload, readSessionToken } from '../services/session';
 
 // Extend Express Request type to include user
 declare global {
@@ -20,34 +9,43 @@ declare global {
       user?: {
         id: number;
         username: string;
-        display_name?: string | null;
-        avatar_url?: string | null;
+        sessionExpires: number;
       }
     }
   }
 }
 
 export const authenticateUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const token = req.headers.authorization?.split(' ')[1];
+  const token = req.headers.authorization?.split(' ')[1];
+  if (!token) {
+    res.status(401).json({ message: 'No token provided' });
+    return;
+  }
 
-    if (!token) {
-      res.status(401).json({ message: 'No token provided' });
+  let session: SessionPayload;
+  try {
+    session = readSessionToken(token);
+  } catch {
+    res.status(401).json({ message: 'Invalid token' });
+    return;
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: { id: true, username: true, token_version: true },
+    });
+    // The version changes with the password, which ends every older session.
+    if (!user || user.token_version !== (session.tv ?? 0)) {
+      res.status(401).json({ message: 'Your session has ended. Please log in again.' });
       return;
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET) as JwtPayload;
-
-    req.user = {
-      id: decoded.userId,
-      username: decoded.username,
-      display_name: decoded.display_name,
-      avatar_url: decoded.avatar_url
-    };
-
+    req.user = { id: user.id, username: user.username, sessionExpires: session.exp };
     next();
   } catch (error) {
-    res.status(401).json({ message: 'Invalid token' });
+    // A database problem must not look like an invalid login.
+    next(error);
   }
 };
 

@@ -28,6 +28,8 @@ const isNotFound = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error &&
   (error as { code?: string }).code === 'P2025';
 
+const isUnknownTitle = (error: unknown) => (error as { code?: string } | null)?.code === 'P2003';
+
 const parseId = (value: string): number | null => {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -73,6 +75,7 @@ export const userContentController = {
 
       res.status(200).json({ message: 'Rating submitted successfully' });
     } catch (error) {
+      if (isUnknownTitle(error)) return res.status(404).json({ message: 'Game not found' });
       console.error('Error handling game rating:', error);
       res.status(500).json({ message: 'Internal server error' });
     }
@@ -161,6 +164,7 @@ export const userContentController = {
 
       res.status(200).json({ message: 'Anime rating submitted successfully' });
     } catch (error) {
+      if (isUnknownTitle(error)) return res.status(404).json({ message: 'Anime not found' });
       console.error('Error submitting anime rating:', error);
       res.status(500).json({ message: 'Internal server error' });
     }

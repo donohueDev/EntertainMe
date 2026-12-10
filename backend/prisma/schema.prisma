@@ -153,6 +153,7 @@ model User {
   verification_token_expires DateTime?
   reset_token             String?
   reset_token_expires     DateTime?
+  token_version           Int       @default(0)
   created_at              DateTime  @default(now())
   
   // Review counts

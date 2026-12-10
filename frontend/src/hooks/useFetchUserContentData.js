@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import API_BASE_URL from '../config';
+import { parseApi, userAnimeSchema, userEntrySchema, userGamesSchema } from '../utils/apiSchemas';
 
 // Cache configuration
 const CACHE_TTL = 60 * 1000; // 1 minute in milliseconds
@@ -97,8 +98,10 @@ const useFetchUserContentData = ({ isAuthenticated, getUserInfo, contentId, cont
       // console.log(`Fetching user content data from: ${url}`);
       // Make the API call
       const response = await axios.get(url);
-      setCachedData(cacheKey, response.data);
-      setUserContentData(response.data);
+      const listSchema = contentType === 'anime' ? userAnimeSchema : userGamesSchema;
+      const data = parseApi(contentId ? userEntrySchema : listSchema, response.data);
+      setCachedData(cacheKey, data);
+      setUserContentData(data);
       // console.log('User content data fetched successfully:', response.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to fetch user content data.');

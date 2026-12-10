@@ -1,5 +1,6 @@
-import axios from 'axios';
 import dotenv from 'dotenv';
+import { http, parseResponse } from '../lib/http';
+import { turnstileSchema } from '../validation/external';
 
 dotenv.config();
 
@@ -19,41 +20,22 @@ if (!TURNSTILE_SECRET_KEY) {
   throw new Error('TURNSTILE_SECRET_KEY is not defined in environment variables');
 }
 
-interface TurnstileResponse {
-  success: boolean;
-  challenge_ts?: string;
-  hostname?: string;
-  "error-codes"?: string[];
-}
-
 export const verifyTurnstile = async (token: string): Promise<boolean> => {
+  if (!token) return false;
+
   try {
-    if (!token) {
-      console.warn('No Turnstile token provided');
-      return false;
-    }
-
-    const response = await axios.post<TurnstileResponse>(
+    const { data } = await http.post(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      new URLSearchParams({
-        secret: TURNSTILE_SECRET_KEY!,
-        response: token,
-      }).toString(),
-      {
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-      }
+      new URLSearchParams({ secret: TURNSTILE_SECRET_KEY!, response: token })
     );
+    const result = parseResponse(turnstileSchema, data, 'Turnstile');
 
-    if (!response.data.success) {
-      console.warn('Turnstile verification failed:', response.data["error-codes"]);
-      return false;
+    if (!result.success) {
+      console.warn('Turnstile verification failed:', result['error-codes']);
     }
-
-    return true;
+    return result.success;
   } catch (error) {
-    console.error('Error verifying Turnstile:', error);
+    console.error('Error verifying Turnstile:', error instanceof Error ? error.message : 'unknown error');
     return false;
   }
 };
