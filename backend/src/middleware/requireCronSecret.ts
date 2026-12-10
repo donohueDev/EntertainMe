@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { safeEqual } from '../services/session';
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
@@ -14,7 +15,7 @@ export const requireCronSecret = (req: Request, res: Response, next: NextFunctio
   }
 
   const secret = process.env.CRON_SECRET;
-  if (!secret || req.headers.authorization !== `Bearer ${secret}`) {
+  if (!secret || !safeEqual(req.headers.authorization ?? '', `Bearer ${secret}`)) {
     console.warn(`Unauthorized maintenance request: ${req.method} ${req.originalUrl}`);
     res.status(401).json({ error: 'Unauthorized' });
     return;

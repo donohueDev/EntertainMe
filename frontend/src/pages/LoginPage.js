@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useUser } from '../context/userContext';
 import axiosInstance from '../utils/axiosConfig';
+import { parseApi, sessionSchema } from '../utils/apiSchemas';
+import { jwtDecode } from 'jwt-decode';
 import TurnstileComponent from '../components/Recaptcha';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
@@ -37,42 +39,11 @@ const LoginPage = () => {
   const { login } = useUser();
   const recaptchaRef = useRef(null);
 
-  // Add this useEffect to handle Google OAuth token
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-    
-    console.log('Checking for Google OAuth token:', token);
-    
-    if (token) {
-      try {
-        console.log('Processing Google OAuth token...');
-        // Use the login function from userContext
-        login(token, {
-          // The token already contains all the user info we need
-          // The login function will decode it
-        });
-        
-        // Get user info from token for navigation
-        const userInfo = JSON.parse(atob(token.split('.')[1]));
-        console.log('Google OAuth user info:', userInfo);
-        
-        // Check if we have all required user info
-        if (!userInfo.userId || !userInfo.username) {
-          console.error('Missing required user info in token:', userInfo);
-          setErrorMessage('Invalid user information received. Please try again.');
-          return;
-        }
-        
-        console.log('Navigating to dashboard...');
-        // Navigate to dashboard
-        navigate(`/user/${userInfo.username}/dashboard`, { replace: true });
-      } catch (error) {
-        console.error('Error processing Google OAuth token:', error);
-        setErrorMessage('Failed to process Google login. Please try again.');
-      }
+    if (new URLSearchParams(location.search).get('error') === 'google') {
+      setErrorMessage('Google sign-in failed. Please try again.');
     }
-  }, [location, login, navigate]);
+  }, [location.search]);
 
   const handleLogin = async (e) => {
     if (e) e.preventDefault();
@@ -101,15 +72,13 @@ const LoginPage = () => {
         recaptchaToken
       });
 
-      if (response.data.token) {
-        login(response.data.token, response.data.user);
-        setUsername('');
-        setPassword('');
-        const userInfo = JSON.parse(atob(response.data.token.split('.')[1]));
-        navigate(`/user/${userInfo.username}/dashboard`, { replace: true });
-      }
+      const { token, user } = parseApi(sessionSchema, response.data);
+      login(token, user);
+      setUsername('');
+      setPassword('');
+      navigate(`/user/${jwtDecode(token).username}/dashboard`, { replace: true });
     } catch (error) {
-      console.error('Login failed:', error);
+      console.error('Login failed:', error.message);
       
       if (error.response?.status === 403 && error.response.data?.requiresVerification) {
         setErrorMessage('Please verify your email before logging in');

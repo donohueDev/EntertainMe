@@ -54,7 +54,7 @@ axiosInstance.interceptors.response.use(
       });
     } else if (error.request) {
       // The request was made but no response was received
-      console.error('No response received:', error.request);
+      console.error('No response received');
       return Promise.reject({
         status: 503,
         message: 'Unable to connect to server. Please try again later.'

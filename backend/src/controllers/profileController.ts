@@ -1,24 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import { z } from 'zod';
-import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET;
-
-if (!JWT_SECRET) {
-  throw new Error('JWT_SECRET is not defined in environment variables');
-}
-
-// Validation schema for profile updates
-const profileUpdateSchema = z.object({
-  display_name: z.string().min(1).max(50).optional().or(z.literal('')),
-  avatar_url: z.string().url().optional().nullable(),
-  bio: z.string().max(500).optional().nullable(),
-  location: z.string().max(100).optional().nullable(),
-  website: z.string().url().optional().nullable(),
-  preferences: z.record(z.any()).optional(),
-  content_filters: z.record(z.any()).optional(),
-});
+import { createSessionToken } from '../services/session';
 
 export const getProfile = async (req: Request, res: Response) => {
   try {
@@ -74,35 +56,8 @@ export const updateProfile = async (req: Request, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // Validate input
-    const validationResult = profileUpdateSchema.safeParse(req.body);
-    if (!validationResult.success) {
-      return res.status(400).json({
-        message: 'Invalid input',
-        errors: validationResult.error.errors,
-      });
-    }
-
-    const { display_name: newDisplayName } = validationResult.data;
-
-    // Check for existing display name
-    const existing = await prisma.user.findFirst({
-      where: { 
-        display_name: newDisplayName,
-        NOT: {
-          id: userId
-        }
-      }
-    });
-    if (existing) {
-      return res.status(409).json({ message: 'Display name already taken' });
-    }
-
-    // Update last_activity
-    const updateData = {
-      ...validationResult.data,
-      last_activity: new Date(),
-    };
+    // Body already validated by profileUpdateSchema
+    const updateData = { ...req.body, last_activity: new Date() };
 
     const updatedUser = await prisma.user.update({
       where: { id: userId },
@@ -120,26 +75,22 @@ export const updateProfile = async (req: Request, res: Response) => {
         last_activity: true,
         preferences: true,
         content_filters: true,
+        token_version: true,
       },
     });
 
-    // Generate new JWT token with updated display_name
-    const token = jwt.sign(
-      { 
-        userId: updatedUser.id, 
-        username: updatedUser.username,
-        display_name: updatedUser.display_name,
-        avatar_url: updatedUser.avatar_url
-      },
-      JWT_SECRET,
-      { expiresIn: '7d' }
-    );
+    // Reissue the token with the new name, without extending the session
+    const { token_version, ...profile } = updatedUser;
+    const token = createSessionToken(updatedUser, req.user!.sessionExpires);
 
     res.json({
-      ...updatedUser,
+      ...profile,
       token // Include the new token in the response
     });
   } catch (error) {
+    if ((error as { code?: string }).code === 'P2002') {
+      return res.status(409).json({ message: 'Display name already taken' });
+    }
     console.error('Error updating profile:', error);
     res.status(500).json({ message: 'Internal server error' });
   }

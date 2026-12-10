@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
-import axios from 'axios';
+import { http, parseResponse } from '../lib/http';
+import { rawgGameSchema, rawgListSchema } from '../validation/external';
 import { normalizeSearchQuery, searchGameTitles } from '../services/search';
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
@@ -268,14 +269,11 @@ const processGameData = async (game: Game): Promise<boolean> => {
       return false;
     }
 
-    const { data: detailedGame } = await axios.get<Game>(`https://api.rawg.io/api/games/${game.id}`, {
+    const response = await http.get(`https://api.rawg.io/api/games/${game.id}`, {
       params: { key: process.env.RAWG_API_KEY }
     });
+    const detailedGame = parseResponse(rawgGameSchema, response.data, 'RAWG') as unknown as Game;
 
-    if (!detailedGame) {
-      console.warn(`No detailed data found for game ID ${game.id}`);
-      return false;
-    }
     await saveRawgGame(detailedGame);
     if (NODE_ENV !== 'production') {
       console.log(`Processed: ${detailedGame.name}`);
@@ -318,7 +316,7 @@ export const gamesController = {
 
         while (retryCount < maxRetries && !success) {
           try {
-            const { data } = await axios.get<{ results: Game[] }>('https://api.rawg.io/api/games', {
+            const response = await http.get('https://api.rawg.io/api/games', {
               params: { 
                 key: process.env.RAWG_API_KEY, 
                 page, 
@@ -329,7 +327,7 @@ export const gamesController = {
               },
             });
 
-            const games = data.results;
+            const games = parseResponse(rawgListSchema, response.data, 'RAWG').results as unknown as Game[];
             if (!games.length) {
               console.log('No more games to fetch');
               break;
@@ -364,7 +362,7 @@ export const gamesController = {
             success = true;
           } catch (error) {
             retryCount++;
-            console.error(`Attempt ${retryCount} failed:`, error);
+            console.error(`Attempt ${retryCount} failed:`, error instanceof Error ? error.message : 'Unknown error');
             if (retryCount < maxRetries) {
               await delay(1000 * retryCount);
             }
@@ -398,31 +396,6 @@ export const gamesController = {
     }
   },
 
-  // Get all games
-  getAllGames: async (req: Request, res: Response) => {
-    try {
-      const showAdult = req.query.adult === 'true';
-      
-      const games = await prisma.game.findMany({
-        where: showAdult ? {} : {
-          adultContent: null // This means no adult content record exists for the game
-        },
-        orderBy: { rating: 'desc' },
-        include: {
-          tags: {
-            include: {
-              tag: true
-            }
-          }
-        }
-      });  
-      return res.json(games);
-    } catch (error) {
-      console.error('Database error in getAllGames:', error instanceof Error ? error.message : 'Unknown error');
-      return res.status(500).json({ error: 'Database error' });
-    }
-  },
-
   // Search gameCollection
   searchGames: async (req: Request, res: Response) => {
     try {
@@ -439,30 +412,6 @@ export const gamesController = {
     }
   },
 
-
-  // Get game by ID
-  getGameById: async (req: Request, res: Response) => {
-    try {
-      const id = Number(req.params.id);
-      
-      if (isNaN(id) || id <= 0) {
-        return res.status(400).json({ error: 'Invalid game ID' });
-      }
-
-      const game = await prisma.game.findUnique({  
-        where: { id }
-      });
-      
-      if (!game) {
-        return res.status(404).json({ error: 'Game not found' });
-      }
-      console.log('Found game using search query:', game);
-      res.json(game);
-    } catch (error) {
-      console.error('Error fetching game:', error);
-      res.status(500).json({ error: 'Database error' });
-    }
-  },
 
   // Get game by slug
   getGameBySlug: async (req: Request, res: Response) => {
@@ -547,9 +496,6 @@ export const gamesController = {
       const candidateGames: Array<{id: number, name: string, combinedScore: number}> = [];
       
       const maxPages = 4; // Stop after this many pages if not enough candidates
-      // Clear existing top games
-      await prisma.top50Games.deleteMany({});
-      console.log('Cleared existing top 50 games from database');
       let pagesFetched = 0;
       let reachedPageLimit = false;
       while (successCount < targetCount && !reachedPageLimit) {
@@ -558,7 +504,7 @@ export const gamesController = {
 
         while (retryCount < maxRetries && !success) {
           try {
-            const { data } = await axios.get<{ results: Game[] }>('https://api.rawg.io/api/games', {
+            const response = await http.get('https://api.rawg.io/api/games', {
               params: { 
                 key: process.env.RAWG_API_KEY, 
                 page, 
@@ -570,7 +516,7 @@ export const gamesController = {
               },
             });
 
-            const games = data.results;
+            const games = parseResponse(rawgListSchema, response.data, 'RAWG').results as unknown as Game[];
             if (!games.length) {
               console.log('No more games to fetch');
               break;
@@ -625,7 +571,7 @@ export const gamesController = {
             success = true;
           } catch (error) {
             retryCount++;
-            console.error(`Attempt ${retryCount} failed:`, error);
+            console.error(`Attempt ${retryCount} failed:`, error instanceof Error ? error.message : 'Unknown error');
             if (retryCount < maxRetries) {
               await delay(1000 * retryCount);
             }

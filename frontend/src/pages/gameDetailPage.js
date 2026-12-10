@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import API_BASE_URL from '../config';
+import { gameSchema } from '../utils/apiSchemas';
 import { useUser } from '../context/userContext';
 import {
   Box,
@@ -60,8 +61,8 @@ const GameDetailPage = () => {
     loading: gameLoading,
     error: gameError
   } = useFetchDetails(
-    initialGame?.slug ? `${API_BASE_URL}/api/games/${initialGame.slug}` : null,
-    { initialData: initialGame, dependencies: [initialGame?.slug] }
+    initialGame?.slug ? `${API_BASE_URL}/api/games/${encodeURIComponent(initialGame.slug)}` : null,
+    { schema: gameSchema, initialData: initialGame, dependencies: [initialGame?.slug] }
   );
 
   // Use the new hook for rating management
@@ -78,7 +79,9 @@ const GameDetailPage = () => {
     success: ratingSuccess,
     setSuccess: setRatingSuccess,
     submitRating,
-    updateUserContentState
+    updateUserContentState,
+    savedEntry,
+    loadingEntry
   } = useUserContentRating({
     contentType: 'games',
     contentId: game?.id
@@ -253,6 +256,9 @@ const GameDetailPage = () => {
               review={review}
               setReview={setReview}
               loading={ratingLoading}
+              savedEntry={savedEntry}
+              loadingEntry={loadingEntry}
+              onCancel={updateUserContentState}
               onSubmit={submitRating}
               error={ratingError}
               setError={setRatingError}

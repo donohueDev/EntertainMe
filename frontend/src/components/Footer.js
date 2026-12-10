@@ -21,13 +21,13 @@ const Footer = () => {
     >
       <Typography variant="body2" color="#999" align="center">
         Game data provided by{' '}
-        <Link href="https://rawg.io/" target="_blank" rel="noopener" color="primary">
+        <Link href="https://rawg.io/" target="_blank" rel="noopener noreferrer" color="primary">
           RAWG Video Games Database API
         </Link>
       </Typography>
       <Typography variant="body2" color="#999" align="center">
         Anime data provided by{' '}
-        <Link href="https://tenrai.org/" target="_blank" rel="noopener" color="primary">
+        <Link href="https://tenrai.org/" target="_blank" rel="noopener noreferrer" color="primary">
           Tenrai API
         </Link>
       </Typography>

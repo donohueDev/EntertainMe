@@ -1,0 +1,26 @@
+# Refreshes the home page's top games and anime every Sunday.
+# Needs a repository secret named CRON_SECRET, matching the one on Render.
+name: Refresh top lists
+
+on:
+  schedule:
+    - cron: '0 5 * * 0'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Call the API
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          # The free API host sleeps when idle, so wake it first.
+          curl --silent --show-error --fail --max-time 120 --retry 3 --retry-all-errors \
+            https://entertainment-reviews-api.onrender.com/ping
+          curl --silent --show-error --fail-with-body --max-time 600 \
+            --header "Authorization: Bearer $CRON_SECRET" \
+            https://entertainment-reviews-api.onrender.com/api/cron

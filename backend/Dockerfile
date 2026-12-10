@@ -1,7 +1,7 @@
 # Development image for the entertainME API.
 # Used by docker-compose.yml; source code is bind-mounted over /app so edits
 # reload without rebuilding. Rebuild only when dependencies change.
-FROM node:20
+FROM node:24
 
 WORKDIR /app
 

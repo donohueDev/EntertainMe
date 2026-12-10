@@ -7,9 +7,6 @@ const router = express.Router();
 // Maintenance: fetch and insert anime from the Tenrai API (cron secret in production)
 router.post("/anime", requireCronSecret, animeController.loadAnimeFromApi);
 
-// GET all anime
-router.get("/", animeController.getAllAnime);
-
 // GET top 50 anime (must be before :slug)
 router.get("/top", animeController.getTop50Anime);
 

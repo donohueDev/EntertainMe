@@ -57,7 +57,7 @@ The app has three parts: a **PostgreSQL** database, the **backend API** on `http
 |---|---|---|
 | Database | Docker container (or your own Postgres) | Docker container |
 | Backend and frontend | `npm` on your machine | Docker containers |
-| You need | Node.js 18.18+ and Docker | Docker only |
+| You need | Node.js 22+ and Docker | Docker only |
 | Best for | Day-to-day development, debugging | Trying the app quickly, no Node install |
 
 Both options use live reload, so code changes show up without restarting.
@@ -65,7 +65,7 @@ Both options use live reload, so code changes show up without restarting.
 ### Prerequisites
 
 - **Docker** with Docker Compose ([Docker Desktop](https://www.docker.com/products/docker-desktop/) on Windows/macOS)
-- **Node.js 18.18 or newer** (20 LTS recommended) and npm, for Option A only
+- **Node.js 22 or newer** (24 LTS recommended) and npm, for Option A only
 - A free **RAWG API key** from <https://rawg.io/apidocs> (needed to load game data)
 
 ### 1. Clone the repository

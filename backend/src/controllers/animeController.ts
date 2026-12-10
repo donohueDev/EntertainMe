@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma';
 import { Request, Response } from 'express';
-import axios from 'axios';
+import { http, parseResponse } from '../lib/http';
+import { animeListSchema } from '../validation/external';
 import { normalizeSearchQuery, searchAnimeTitles } from '../services/search';
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
@@ -340,7 +341,7 @@ export const animeController = {
 
                 while (retryCount < maxRetries && !success) {
                     try {
-                        const response = await axios.get<{ data: Anime[] }>('https://api.tenrai.org/v1/anime', {
+                        const response = await http.get('https://api.tenrai.org/v1/anime', {
                             params: {
                                 page,
                                 limit: pageSize,
@@ -349,14 +350,15 @@ export const animeController = {
                             }
                         });
 
-                        if (!response.data.data || response.data.data.length === 0) {
+                        const animePage = parseResponse(animeListSchema, response.data, 'Tenrai').data;
+                        if (animePage.length === 0) {
                             if (NODE_ENV !== 'production') {
                                 console.log('No more anime data available');
                             }
                             break;
                         }
 
-                        for (const anime of response.data.data) {
+                        for (const anime of animePage as unknown as Anime[]) {
                             if (totalAnimeInserted >= targetAnime) break;
                             
                             const animeWithSource = {
@@ -415,59 +417,6 @@ export const animeController = {
         }
     },
 
-    // Get all anime from the database
-    getAllAnime: async (_req: Request, res: Response) => {
-        try {
-            const animeList = await prisma.anime.findMany({
-                where: {
-                    type: {
-                        in: allowedAnimeTypes
-                    }
-                },
-                include: {
-                    producers: true,
-                    titles: true,
-                    userAnimes: { omit: { review: true } } // review text is private to its author
-                },
-                orderBy: {
-                    updated_at: 'desc'
-                }
-            });
-            return res.status(200).json(animeList);
-        } catch (error) {
-            console.error('Error fetching all anime:', error);
-            return res.status(500).json({ message: 'Internal server error.' });
-        }
-    },
-    // Get anime by ID
-    getAnimeById: async (req: Request, res: Response) => {
-        const { id } = req.params;
-        const animeId = parseInt(id, 10);
-        if (!id || isNaN(animeId)) {
-            return res.status(400).json({ message: 'Invalid or missing anime ID.' });
-        }
-        try {
-            const anime = await prisma.anime.findUnique({
-                where: { id: animeId },
-                include: {
-                    producers: true,
-                    titles: true,
-                    userAnimes: { omit: { review: true } } // review text is private to its author
-                }
-            });
-
-            if (!anime) {
-                return res.status(404).json({ message: 'Anime not found.' });
-            }
-
-            return res.status(200).json(anime);
-        } catch (error) {
-            console.error('Error fetching anime by ID:', error);
-            return res.status(500).json({ message: 'Internal server error.' });
-        }
-
-    },
-
     getAnimeBySlug: async (req: Request, res: Response) => {
         try {
             const { slug } = req.params;
@@ -478,8 +427,7 @@ export const animeController = {
                 where: { slug },
                 include: {
                     producers: true,
-                    titles: true,
-                    userAnimes: { omit: { review: true } } // review text is private to its author
+                    titles: true
                 }
             });
             if (!anime) {
@@ -514,8 +462,7 @@ export const animeController = {
                     anime: {
                         include: {
                             producers: true,
-                            titles: true,
-                            userAnimes: { omit: { review: true } } // review text is private to its author
+                            titles: true
                         }
                     }
                 },
@@ -546,11 +493,12 @@ export const animeController = {
             let hasNextPage = true;
             // Keep fetching pages until we have 100 non-adult anime or run out of results
             while (topAnimeList.length < 100 && hasNextPage) {
-                const { data: pageData } = await axios.get<{ data: Anime[]; pagination: { has_next_page: boolean } }>(
+                const response = await http.get(
                     `https://api.tenrai.org/v1/top/anime?limit=25&page=${page}&sfw=true&filter=bypopularity`
                 );
-                if (!pageData || !pageData.data || pageData.data.length === 0) break;
-                for (const anime of pageData.data) {
+                const pageData = parseResponse(animeListSchema, response.data, 'Tenrai');
+                if (pageData.data.length === 0) break;
+                for (const anime of pageData.data as unknown as Anime[]) {
                     // Mark as not adult (sfw=true means not adult, but double check with our logic)
                     await processAnimeData({ ...anime, adult: false });
                     // Find the anime in the DB (by api_source, which is unique)
@@ -567,11 +515,9 @@ export const animeController = {
                         topAnimeList.push({ ...dbAnime, url: dbAnime.url || '' });
                     }
                 }
-                hasNextPage = pageData.pagination.has_next_page;
+                hasNextPage = pageData.pagination?.has_next_page ?? false;
                 page++;
             }
-            // Upsert the top 50 anime into the Top50Anime table
-            await prisma.top50Anime.deleteMany(); // Clear existing top 50
             const topAnimeData = topAnimeList
             .filter(anime => typeof anime.id === 'number' && anime.api_source_id)
             .map((anime, index) => ({
@@ -580,13 +526,15 @@ export const animeController = {
                 value: anime.score ?? null,
                 created_at: new Date(),
             }));
-            await prisma.top50Anime.createMany({
-            data: topAnimeData,
-            skipDuplicates: true
-            });
+            if (topAnimeData.length === 0) throw new Error('No top anime received');
+            // Together, so a failure never leaves the home page empty
+            await prisma.$transaction([
+                prisma.top50Anime.deleteMany(),
+                prisma.top50Anime.createMany({ data: topAnimeData, skipDuplicates: true }),
+            ]);
             return res.status(200).json({ message: 'Top 50 anime updated successfully.' });
         } catch (error) {
-            console.error('Error updating top anime:', error);
+            console.error('Error updating top anime:', error instanceof Error ? error.message : 'Unknown error');
             return res.status(500).json({ message: 'Internal server error.' });
         }
     }

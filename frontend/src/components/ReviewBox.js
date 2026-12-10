@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Box,
   Typography,
@@ -9,10 +9,14 @@ import {
   Rating,
   TextField,
   Button,
+  Chip,
+  IconButton,
+  Tooltip,
   CircularProgress,
   Snackbar,
   Alert
 } from '@mui/material';
+import EditIcon from '@mui/icons-material/Edit';
 import { MAX_REVIEW_LENGTH } from '../config';
 
 const STATUS_OPTIONS = {
@@ -36,6 +40,65 @@ const STATUS_OPTIONS = {
   ],
 };
 
+const boxStyles = {
+  my: 4,
+  p: 3,
+  borderRadius: 2,
+  bgcolor: 'background.paper',
+  border: '1px solid rgba(218, 165, 32, 0.3)',
+  boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+};
+
+// The user's saved rating and review, with a pencil to change it
+const SavedReview = ({ entry, statusOptions, onEdit }) => {
+  const statusLabel = statusOptions.find((opt) => opt.value === entry.status)?.label || entry.status;
+
+  return (
+    <>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: entry.rating > 0 || entry.review ? 2 : 0 }}>
+        <Typography variant="h6" component="h2">
+          {entry.review ? 'Your review' : entry.rating > 0 ? 'Your rating' : 'In your collection'}
+        </Typography>
+        {statusLabel && (
+          <Chip
+            label={statusLabel}
+            size="small"
+            variant="outlined"
+            sx={{ color: 'goldenrod', borderColor: 'rgba(218, 165, 32, 0.5)', textTransform: 'capitalize' }}
+          />
+        )}
+        <Tooltip title="Edit" arrow>
+          <IconButton
+            aria-label="Edit your review"
+            onClick={onEdit}
+            sx={{ ml: 'auto', color: 'goldenrod', '&:hover': { backgroundColor: 'rgba(218, 165, 32, 0.1)' } }}
+          >
+            <EditIcon />
+          </IconButton>
+        </Tooltip>
+      </Box>
+
+      {entry.rating > 0 && (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: entry.review ? 2 : 0 }}>
+          <Rating value={entry.rating} precision={0.5} size="large" readOnly />
+          <Typography sx={{ color: 'text.secondary' }}>{entry.rating} / 5</Typography>
+        </Box>
+      )}
+
+      {entry.review && (
+        <Box
+          component="blockquote"
+          sx={{ m: 0, pl: 2, py: 0.5, borderLeft: '3px solid goldenrod' }}
+        >
+          <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.7 }}>
+            {entry.review}
+          </Typography>
+        </Box>
+      )}
+    </>
+  );
+};
+
 const ReviewBox = ({
   contentType = 'game',
   status, setStatus,
@@ -48,19 +111,24 @@ const ReviewBox = ({
   setError,
   setSuccess,
   showRating = true,
+  savedEntry = null,    // what's saved now, or null
+  loadingEntry = false, // still finding out
+  onCancel,             // discards unsaved changes
 }) => {
+  const [isEditing, setIsEditing] = useState(false);
   const statusOptions = STATUS_OPTIONS[contentType] || STATUS_OPTIONS['game'];
-  return (
-    <Box
-      sx={{
-        my: 4,
-        p: 3,
-        borderRadius: 2,
-        bgcolor: 'background.paper',
-        border: '1px solid rgba(218, 165, 32, 0.3)',
-        boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
-      }}
-    >
+
+  const handleSubmit = async () => {
+    if (await onSubmit()) setIsEditing(false);
+  };
+
+  const handleCancel = () => {
+    onCancel?.();
+    setIsEditing(false);
+  };
+
+  const form = (
+    <>
       <Typography variant="h6" gutterBottom sx={{ mb: 2 }}>
         Update your {contentType} status:
       </Typography>
@@ -110,13 +178,30 @@ const ReviewBox = ({
         variant="contained"
         color="primary"
         size="large"
-        onClick={onSubmit}
+        onClick={handleSubmit}
         disabled={loading}
         fullWidth
-        sx={{ mb: 3 }}
       >
-        {loading ? <CircularProgress size={24} /> : 'Update Rating'}
+        {loading ? <CircularProgress size={24} /> : savedEntry ? 'Save Changes' : 'Submit'}
       </Button>
+      {savedEntry && (
+        <Button fullWidth onClick={handleCancel} disabled={loading} sx={{ mt: 1, color: 'text.secondary' }}>
+          Cancel
+        </Button>
+      )}
+    </>
+  );
+
+  let content = form;
+  if (savedEntry && !isEditing) {
+    content = <SavedReview entry={savedEntry} statusOptions={statusOptions} onEdit={() => setIsEditing(true)} />;
+  } else if (loadingEntry && !isEditing) {
+    content = <Box sx={{ textAlign: 'center' }}><CircularProgress size={28} /></Box>;
+  }
+
+  return (
+    <Box sx={boxStyles}>
+      {content}
       <Snackbar
         open={!!error}
         autoHideDuration={6000}
@@ -132,7 +217,7 @@ const ReviewBox = ({
         onClose={() => setSuccess && setSuccess(false)}
       >
         <Alert severity="success" onClose={() => setSuccess && setSuccess(false)}>
-          Rating updated successfully!
+          Saved!
         </Alert>
       </Snackbar>
     </Box>

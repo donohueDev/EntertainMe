@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import API_BASE_URL from '../config';
+import { parseApi, topAnimeSchema, topGamesSchema } from '../utils/apiSchemas';
 import {
   Card,
   CardMedia,
@@ -55,19 +56,21 @@ const HomePage = () => {
   useEffect(() => {
     const CACHE_DURATION = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
 
-    const getCachedData = (key) => {
+    const getCachedData = (key, schema) => {
       const cachedData = localStorage.getItem(key);
       if (!cachedData) return null;
 
-      const { data, timestamp } = JSON.parse(cachedData);
-      const isExpired = Date.now() - timestamp > CACHE_DURATION;
+      try {
+        const { data, timestamp } = JSON.parse(cachedData);
+        const isExpired = Date.now() - timestamp > CACHE_DURATION;
 
-      // Never reuse an empty list: it would hide new titles until it expired
-      if (isExpired || !data?.length) {
-        localStorage.removeItem(key);
-        return null;
+        // Never reuse an empty list: it would hide new titles until it expired
+        if (!isExpired && data?.length) return parseApi(schema, data);
+      } catch {
+        // Saved data is damaged or outdated: fetch it again.
       }
-      return data;
+      localStorage.removeItem(key);
+      return null;
     };
 
     const setCachedData = (key, data) => {
@@ -80,7 +83,7 @@ const HomePage = () => {
     };
 
     const fetchGames = async () => {
-      const cachedGames = getCachedData('topGames');
+      const cachedGames = getCachedData('topGames', topGamesSchema);
       
       if (cachedGames) {
         setGames(cachedGames);
@@ -97,13 +100,9 @@ const HomePage = () => {
           }
         });
         isDev && console.log('[Games] Received:', { count: response.data?.length });
-        if (response.data && Array.isArray(response.data)) {
-          setGames(response.data);
-          setCachedData('topGames', response.data);
-        } else {
-          console.warn('[Games] No games found in response');
-          setError('No games found. Please try again later.');
-        }
+        const topGames = parseApi(topGamesSchema, response.data);
+        setGames(topGames);
+        setCachedData('topGames', topGames);
       } catch (error) {
         console.error('[Games] Failed to fetch:', {
           message: error.message,
@@ -118,7 +117,7 @@ const HomePage = () => {
     };
 
     const fetchAnime = async () => {
-      const cachedAnime = getCachedData('topAnime');
+      const cachedAnime = getCachedData('topAnime', topAnimeSchema);
       
       if (cachedAnime) {
         setAnime(cachedAnime);
@@ -135,10 +134,9 @@ const HomePage = () => {
           }
         });
         isDev && console.log('[Anime] Received:', { count: response.data?.length });
-        if (response.data && Array.isArray(response.data)) {
-          setAnime(response.data);
-          setCachedData('topAnime', response.data);
-        }
+        const topAnime = parseApi(topAnimeSchema, response.data);
+        setAnime(topAnime);
+        setCachedData('topAnime', topAnime);
       } catch (error) {
         console.error('[Anime] Failed to fetch:', {
           message: error.message,

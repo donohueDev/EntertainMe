@@ -7,9 +7,6 @@ const router = express.Router();
 // Maintenance: fetch and insert games from the RAWG API (cron secret in production)
 router.post('/rawg-games', requireCronSecret, gamesController.loadGamesFromRawg);
 
-// GET all games
-router.get('/', gamesController.getAllGames);
-
 // Get top 50 games
 router.get('/top', gamesController.getTopGames);
 
