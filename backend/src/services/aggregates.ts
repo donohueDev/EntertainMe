@@ -3,6 +3,7 @@ import prisma from '../lib/prisma';
 interface RatingRow {
   rating: number | null;
   status: string | null;
+  review: string | null;
 }
 
 /** Average, count, per-score breakdown and per-status counts for a title. */
@@ -22,16 +23,18 @@ const summarize = (rows: RatingRow[]) => {
     if (row.status) byStatus[row.status] = (byStatus[row.status] || 0) + 1;
   }
 
-  return { average, count, breakdown, byStatus };
+  const reviewCount = rows.filter((r) => r.review).length;
+
+  return { average, count, breakdown, byStatus, reviewCount };
 };
 
 /** Recomputes a game's site-wide rating fields from all users' entries. */
 export const recalculateGameAggregates = async (gameId: number): Promise<void> => {
   const rows = await prisma.userGame.findMany({
     where: { gameId },
-    select: { rating: true, status: true },
+    select: { rating: true, status: true, review: true },
   });
-  const { average, count, breakdown, byStatus } = summarize(rows);
+  const { average, count, breakdown, byStatus, reviewCount } = summarize(rows);
 
   await prisma.game.update({
     where: { id: gameId },
@@ -39,6 +42,7 @@ export const recalculateGameAggregates = async (gameId: number): Promise<void> =
       rating: average,
       ratings_count: count,
       ratings: breakdown,
+      reviews_count: reviewCount,
       added: count,
       added_by_status: byStatus,
     },
@@ -49,9 +53,9 @@ export const recalculateGameAggregates = async (gameId: number): Promise<void> =
 export const recalculateAnimeAggregates = async (animeId: number): Promise<void> => {
   const rows = await prisma.userAnime.findMany({
     where: { animeId },
-    select: { rating: true, status: true },
+    select: { rating: true, status: true, review: true },
   });
-  const { average, count, breakdown, byStatus } = summarize(rows);
+  const { average, count, breakdown, byStatus, reviewCount } = summarize(rows);
 
   await prisma.anime.update({
     where: { id: animeId },
@@ -59,7 +63,7 @@ export const recalculateAnimeAggregates = async (animeId: number): Promise<void>
       site_rating: average,
       site_ratings_count: count,
       site_ratings: breakdown,
-      site_reviews_count: 0, // update if/when written reviews are added
+      site_reviews_count: reviewCount,
       site_added: count,
       site_added_by_status: byStatus,
     },

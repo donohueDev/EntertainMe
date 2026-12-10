@@ -1,4 +1,4 @@
-import React, { forwardRef, useImperativeHandle, useState } from 'react';
+import React, { forwardRef, useImperativeHandle, useRef } from 'react';
 import Turnstile from 'react-turnstile';
 
 // Development always uses Cloudflare's public test key, which always passes and
@@ -13,25 +13,26 @@ if (!TURNSTILE_SITE_KEY) {
 }
 
 const TurnstileComponent = forwardRef((props, ref) => {
-  const [currentToken, setCurrentToken] = useState(null);
+  // A ref, so executeAsync sees a token that arrives while it is waiting
+  const tokenRef = useRef(null);
 
   const handleSuccess = (token) => {
-    setCurrentToken(token);
+    tokenRef.current = token;
   };
 
   const handleError = () => {
-    setCurrentToken(null);
+    tokenRef.current = null;
   };
 
   const handleExpire = () => {
-    setCurrentToken(null);
+    tokenRef.current = null;
   };
 
   useImperativeHandle(ref, () => ({
     executeAsync: async () => {
       // If we have a current token, return it
-      if (currentToken) {
-        return currentToken;
+      if (tokenRef.current) {
+        return tokenRef.current;
       }
       
       // Wait for token generation (should be quick since Turnstile auto-completes)
@@ -41,9 +42,9 @@ const TurnstileComponent = forwardRef((props, ref) => {
         }, 8000);
         
         const checkForToken = () => {
-          if (currentToken) {
+          if (tokenRef.current) {
             clearTimeout(timeout);
-            resolve(currentToken);
+            resolve(tokenRef.current);
           } else {
             setTimeout(checkForToken, 100);
           }
@@ -54,7 +55,7 @@ const TurnstileComponent = forwardRef((props, ref) => {
     },
     
     ready: true
-  }), [currentToken]);
+  }), []);
 
   return (
     <div style={{ margin: '16px 0', display: 'flex', justifyContent: 'center' }}>

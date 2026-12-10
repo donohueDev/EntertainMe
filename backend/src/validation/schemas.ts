@@ -53,7 +53,17 @@ const status = z
   .nullable()
   .optional()
   .transform((s) => (s ? s : null));
+
+// Optional written review. Omitted leaves any saved review untouched; blank or
+// null clears it. The limit mirrors MAX_REVIEW_LENGTH in frontend/src/config.js.
+const review = z
+  .string()
+  .trim()
+  .max(5000, 'Review must be at most 5000 characters')
+  .nullable()
+  .optional()
+  .transform((s) => (s === '' ? null : s));
 const contentId = z.number().int().positive();
 
-export const gameRatingSchema = z.object({ gameId: contentId, rating, status });
-export const animeRatingSchema = z.object({ animeId: contentId, rating, status });
+export const gameRatingSchema = z.object({ gameId: contentId, rating, status, review });
+export const animeRatingSchema = z.object({ animeId: contentId, rating, status, review });

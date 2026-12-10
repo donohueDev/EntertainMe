@@ -15,6 +15,7 @@ import useFetchUserContentData, { invalidateUserDataCache } from './useFetchUser
 const useUserContentRating = ({ contentType, contentId }) => {
   const [rating, setRating] = useState(0);
   const [status, setStatus] = useState('');
+  const [review, setReview] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
@@ -53,6 +54,7 @@ const useUserContentRating = ({ contentType, contentId }) => {
     if (userContentData) {
       setRating(userContentData.user_rating || 0);
       setStatus(normalizeStatus(userContentData.user_status) || '');
+      setReview(userContentData.user_review || '');
     }
   }, [userContentData]);
 
@@ -93,6 +95,11 @@ const useUserContentRating = ({ contentType, contentId }) => {
         rating,
         status,
       };
+      // If the saved entry never loaded, an empty box doesn't mean the user
+      // cleared their review, so leave it out rather than erase it.
+      if (userContentData || review) {
+        payload.review = review;
+      }
 
       const response = await axios.post(route, payload);
       if (response.status !== 200) {
@@ -104,6 +111,7 @@ const useUserContentRating = ({ contentType, contentId }) => {
         ...userContentData,
         user_rating: rating,
         user_status: status,
+        user_review: review,
       };
       setUserContentData(newData);
 
@@ -117,7 +125,7 @@ const useUserContentRating = ({ contentType, contentId }) => {
     } finally {
       setLoading(false);
     }
-  }, [contentType, contentId, rating, status, isAuthenticated, getUserInfo, navigate, userContentData, setUserContentData]);
+  }, [contentType, contentId, rating, status, review, isAuthenticated, getUserInfo, navigate, userContentData, setUserContentData]);
 
   return {
     // State
@@ -125,6 +133,8 @@ const useUserContentRating = ({ contentType, contentId }) => {
     setRating,
     status,
     setStatus,
+    review,
+    setReview,
     userContentData,
     
     // Loading states

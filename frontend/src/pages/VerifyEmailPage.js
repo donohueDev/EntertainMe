@@ -14,7 +14,6 @@ const VerifyEmailPage = () => {
   const { state } = location;
   const email = state?.email;
   const message = state?.message;
-  const showResend = state?.showResend;
 
   useEffect(() => {
     const verifyEmail = async () => {
@@ -33,7 +32,7 @@ const VerifyEmailPage = () => {
       } catch (error) {
         const errorMsg = error.response?.data?.message || '';
         if (errorMsg.includes('expired')) {
-          setError('This verification link has expired. Please request a new one.');
+          setError('This verification link is invalid or has expired. Log in to request a new one.');
         } else if (errorMsg.includes('already verified')) {
           navigate('/auth/login', {
             replace: true,
@@ -68,8 +67,7 @@ const VerifyEmailPage = () => {
         replace: true,
         state: {
           email: sentTo,
-          message: 'A new verification email has been sent. Please check your inbox.',
-          showResend: true
+          message: 'A new verification email has been sent. Please check your inbox.'
         }
       });
     } catch (error) {
@@ -195,7 +193,7 @@ const VerifyEmailPage = () => {
           </Typography>
 
           <Grid container spacing={2}>
-            {email && showResend && (
+            {email && (
               <Grid item xs={12}>
                 <Button
                   fullWidth

@@ -70,6 +70,8 @@ const GameDetailPage = () => {
     setRating,
     status,
     setStatus,
+    review,
+    setReview,
     loading: ratingLoading,
     error: ratingError,
     setError: setRatingError,
@@ -248,6 +250,8 @@ const GameDetailPage = () => {
               setStatus={setStatus}
               rating={rating}
               setRating={setRating}
+              review={review}
+              setReview={setReview}
               loading={ratingLoading}
               onSubmit={submitRating}
               error={ratingError}

@@ -77,6 +77,8 @@ const AnimeDetailPage = () => {
     setRating,
     status,
     setStatus,
+    review,
+    setReview,
     loading: ratingLoading,
     error: ratingError,
     setError: setRatingError,
@@ -525,6 +527,8 @@ const AnimeDetailPage = () => {
               setStatus={setStatus}
               rating={rating}
               setRating={setRating}
+              review={review}
+              setReview={setReview}
               loading={ratingLoading}
               onSubmit={submitRating}
               error={ratingError}

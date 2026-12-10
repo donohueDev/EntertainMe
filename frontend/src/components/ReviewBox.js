@@ -7,11 +7,13 @@ import {
   Select,
   MenuItem,
   Rating,
+  TextField,
   Button,
   CircularProgress,
   Snackbar,
   Alert
 } from '@mui/material';
+import { MAX_REVIEW_LENGTH } from '../config';
 
 const STATUS_OPTIONS = {
   game: [
@@ -38,6 +40,7 @@ const ReviewBox = ({
   contentType = 'game',
   status, setStatus,
   rating, setRating,
+  review = '', setReview,
   loading = false,
   onSubmit,
   error = '',
@@ -86,6 +89,19 @@ const ReviewBox = ({
             onChange={(event, newValue) => setRating(newValue)}
             precision={0.5}
             size="large"
+            sx={{ mb: 3 }}
+          />
+          <TextField
+            label="Your review (optional)"
+            placeholder="Why did you give it this rating?"
+            value={review}
+            onChange={(e) => setReview(e.target.value)}
+            multiline
+            minRows={3}
+            maxRows={10}
+            fullWidth
+            inputProps={{ maxLength: MAX_REVIEW_LENGTH }}
+            helperText={`${review.length}/${MAX_REVIEW_LENGTH}`}
             sx={{ mb: 3 }}
           />
         </>

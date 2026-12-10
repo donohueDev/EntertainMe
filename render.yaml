@@ -18,19 +18,15 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
-      - key: EMAIL_PASSWORD
+      - key: FRONTEND_URL
         sync: false
-      - key: EMAIL_SERVICE
-        sync: false
-      - key: EMAIL_USER
+      - key: RESEND_API_KEY
         sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: RAWG_API_KEY
         sync: false
       - key: RECAPTCHA_SECRET_KEY
-        sync: false
-      - key: ZOHO_APP_PASSWORD
         sync: false
 
   # Frontend service

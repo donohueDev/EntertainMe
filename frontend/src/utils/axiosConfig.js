@@ -43,7 +43,15 @@ axiosInstance.interceptors.response.use(
     if (error.response) {
       // The request was made and the server responded with a status code
       // that falls out of the range of 2xx
-      return Promise.reject(error.response.data);
+      // Expose the body's fields directly (error.message) and keep the standard
+      // axios shape (error.response.data); pages rely on both.
+      const { data, status } = error.response;
+      return Promise.reject({
+        message: 'Something went wrong. Please try again.',
+        ...(data && typeof data === 'object' ? data : {}),
+        status,
+        response: error.response
+      });
     } else if (error.request) {
       // The request was made but no response was received
       console.error('No response received:', error.request);

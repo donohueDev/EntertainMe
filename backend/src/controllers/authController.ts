@@ -20,7 +20,12 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET is not defined in environment variables');
 }
 
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
+// Base URL for the links in emails. Never fall back to localhost in production:
+// it would send every user a dead link.
+const FRONTEND_URL = (
+  process.env.FRONTEND_URL ||
+  (process.env.NODE_ENV === 'production' ? 'https://www.entertainme.pro' : 'http://localhost:3000')
+).replace(/\/+$/, '');
 
 interface RegisterRequest {
   email: string;
@@ -118,13 +123,17 @@ export const authController = {
 
       // Send verification email
       const emailTemplate = createVerificationEmailTemplate(username, verificationToken, FRONTEND_URL);
-      await sendEmail({
+      const emailSent = await sendEmail({
         to: email,
         ...emailTemplate
       });
 
+      // The account exists either way, so a failed email is still a 201.
       return res.status(201).json({
-        message: 'Registration successful! Please check your email to verify your account.',
+        message: emailSent
+          ? 'Registration successful! Please check your email to verify your account.'
+          : "Your account was created, but we couldn't send the verification email. Please use the resend button to try again.",
+        emailSent,
         userId: newUser.id,
       });
 
@@ -201,10 +210,14 @@ export const authController = {
 
       // Send new verification email
       const emailTemplate = createVerificationEmailTemplate(user.username, verificationToken, FRONTEND_URL);
-      await sendEmail({
+      const emailSent = await sendEmail({
         to: email,
         ...emailTemplate
       });
+
+      if (!emailSent) {
+        return res.status(503).json({ message: "We couldn't send the verification email. Please try again later." });
+      }
 
       return res.status(200).json({ message: 'Verification email sent if account exists', email: user.email });
     } catch (error) {
@@ -407,10 +420,13 @@ export const authController = {
       });
       // Send password reset email
       const emailTemplate = createPasswordResetEmailTemplate(user.username, resetToken, FRONTEND_URL);
-      await sendEmail({
+      const emailSent = await sendEmail({
         to: email,
         ...emailTemplate
       });
+      if (!emailSent) {
+        return res.status(503).json({ message: "We couldn't send the reset email. Please try again later." });
+      }
       return res.status(200).json({ message: 'If an account with that email exists, a password reset link has been sent.' });
     } catch (error) {
       console.error('Error sending password reset email:', error);

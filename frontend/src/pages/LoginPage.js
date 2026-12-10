@@ -19,14 +19,18 @@ import {
   InputAdornment
 } from '@mui/material';
 
+// One message for every failed login, so it never reveals whether the account
+// exists. The exception is an unverified email, which the user has to act on.
+const LOGIN_FAILED_MESSAGE = 'Login failed. Please check your details and try again.';
+
 const LoginPage = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState(null); // set when login needs a verified email
+  const [captchaKey, setCaptchaKey] = useState(0);
   const [isResending, setIsResending] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -80,6 +84,7 @@ const LoginPage = () => {
 
     setIsLoading(true);
     setErrorMessage('');
+    setVerificationEmail(null);
 
     try {
       // Await the Turnstile token
@@ -106,59 +111,15 @@ const LoginPage = () => {
     } catch (error) {
       console.error('Login failed:', error);
       
-      const isEmailVerificationError = error.response?.status === 403 &&
-        (
-          error.response?.data?.requiresVerification === true ||
-          (typeof error.response?.data?.message === 'string' &&
-            (error.response.data.message.toLowerCase().includes('verify your email') ||
-             error.response.data.message.toLowerCase().includes('verify email')))
-        );
-      
-      console.log('Error details:', {
-        status: error.response?.status,
-        requiresVerification: error.response?.data?.requiresVerification,
-        message: error.response?.data?.message,
-        isEmailVerificationError
-      });
-      
-      console.log('Setting loginNeedsVerification:', isEmailVerificationError, error.response?.data);
-      if (isEmailVerificationError) {
-        // For email verification errors, store state and reload page
-        const errorMsg = error?.response?.data?.message || 'Please verify your email before logging in';
-        const actualEmail = error?.response?.data?.user?.email || username;
-        
-        console.log('Storing email verification error, will reload page');
-        sessionStorage.setItem('loginUsername', username);
-        sessionStorage.setItem('loginError', errorMsg);
-        sessionStorage.setItem('loginNeedsVerification', 'true');
-        sessionStorage.setItem('loginVerificationEmail', actualEmail);
-        setNeedsEmailVerification(true);
-        
-        // Show loading state while refreshing
-        setIsRefreshing(true);
-        
-        // Reload page after a brief delay
-        setTimeout(() => {
-          window.location.reload();
-        }, 1500);
-        return;
+      if (error.response?.status === 403 && error.response.data?.requiresVerification) {
+        setErrorMessage('Please verify your email before logging in');
+        setVerificationEmail(error.response.data.user?.email || username);
+      } else {
+        setErrorMessage(LOGIN_FAILED_MESSAGE);
       }
-      
-      // For other login failures, store state and reload page for fresh Turnstile
-      const errorMsg = error?.response?.data?.message || error.message || 'Login failed. Please check your credentials.';
-      
-      // Save username and error message for after reload
-      sessionStorage.setItem('loginUsername', username);
-      sessionStorage.setItem('loginError', errorMsg);
-      
-      // Show loading state while refreshing
-      setIsRefreshing(true);
-      
-      // Reload page after a brief delay to give user feedback
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
-      
+
+      // Captcha tokens are single-use: remount the widget to get a new one
+      setCaptchaKey((key) => key + 1);
     } finally {
       setIsLoading(false);
     }
@@ -304,7 +265,7 @@ const LoginPage = () => {
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, alignItems: 'center', justifyContent: 'center', width: '100%' }}>
                   <Typography sx={{ color: 'goldenrod', textAlign: 'center' }}>{errorMessage}</Typography>
 
-                  {needsEmailVerification && (
+                  {verificationEmail && (
                     <Button
                       variant="contained"
                       size="small"
@@ -312,14 +273,11 @@ const LoginPage = () => {
                       onClick={async () => {
                         setIsResending(true);
                         try {
-                          // Retrieve verification email from sessionStorage or fallback to username
-                          const storedVerificationEmail = sessionStorage.getItem('loginVerificationEmail');
-                          const emailToSend = storedVerificationEmail || username;
-                          const res = await axiosInstance.post('/api/auth/resend-verification', { email: emailToSend });
-                          const sentTo = res.data.email || username;
+                          const res = await axiosInstance.post('/api/auth/resend-verification', { email: verificationEmail });
+                          const sentTo = res.data.email || verificationEmail;
                           navigate('/auth/verify-email-sent', { state: { email: sentTo } });
                         } catch (err) {
-                          alert('Failed to resend verification email. Please try again.');
+                          alert(err.message || 'Failed to resend verification email. Please try again.');
                         } finally {
                           setIsResending(false);
                         }
@@ -355,14 +313,14 @@ const LoginPage = () => {
             )}
 
             <Box sx={{ width: '100%', display: 'flex', justifyContent: 'left', mt: 0, mb: -2 }}>
-                <TurnstileComponent ref={recaptchaRef} />
+                <TurnstileComponent key={captchaKey} ref={recaptchaRef} />
             </Box>
 
             <Button
               type="submit"
               variant="contained"
               size="large"
-              disabled={isLoading || isRefreshing}
+              disabled={isLoading}
               sx={{
                 mt: 1,
                 mb: -2,
@@ -390,11 +348,6 @@ const LoginPage = () => {
             >
               {isLoading ? (
                 <CircularProgress size={24} color="inherit" />
-              ) : isRefreshing ? (
-                <>
-                  <CircularProgress size={20} color="inherit" sx={{ mr: 1 }} />
-                  Refreshing...
-                </>
               ) : (
                 'Login'
               )}

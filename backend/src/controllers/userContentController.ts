@@ -14,12 +14,14 @@ interface GameRatingBody {
   gameId: number;
   rating?: number | null;
   status: string | null;
+  review?: string | null;
 }
 
 interface AnimeRatingBody {
   animeId: number;
   rating?: number | null;
   status: string | null;
+  review?: string | null;
 }
 
 const isNotFound = (error: unknown) =>
@@ -46,6 +48,7 @@ export const userContentController = {
           ...ug.game,
           user_rating: ug.rating,
           user_status: ug.status,
+          user_review: ug.review,
         }))
       );
     } catch (error) {
@@ -56,13 +59,13 @@ export const userContentController = {
 
   submitGameRating: async (req: Request<object, {}, GameRatingBody>, res: Response) => {
     const userId = req.user!.id;
-    const { gameId, rating = null, status } = req.body;
+    const { gameId, rating = null, status, review } = req.body;
 
     try {
       await prisma.userGame.upsert({
         where: { userId_gameId: { userId, gameId } },
-        update: { rating, status },
-        create: { userId, gameId, rating, status },
+        update: { rating, status, review },
+        create: { userId, gameId, rating, status, review },
       });
 
       await updateUserReviewCounts(userId);
@@ -82,12 +85,13 @@ export const userContentController = {
     try {
       const userGame = await prisma.userGame.findUnique({
         where: { userId_gameId: { userId: req.user!.id, gameId } },
-        select: { rating: true, status: true },
+        select: { rating: true, status: true, review: true },
       });
 
       res.status(200).json({
         user_rating: userGame?.rating ?? null,
         user_status: userGame?.status ?? null,
+        user_review: userGame?.review ?? null,
       });
     } catch (error) {
       console.error('Error retrieving game data for user:', error);
@@ -132,6 +136,7 @@ export const userContentController = {
           ...ua.anime,
           user_rating: ua.rating,
           user_status: ua.status,
+          user_review: ua.review,
         }))
       );
     } catch (error) {
@@ -142,13 +147,13 @@ export const userContentController = {
 
   submitAnimeRating: async (req: Request<object, {}, AnimeRatingBody>, res: Response) => {
     const userId = req.user!.id;
-    const { animeId, rating = null, status } = req.body;
+    const { animeId, rating = null, status, review } = req.body;
 
     try {
       await prisma.userAnime.upsert({
         where: { userId_animeId: { userId, animeId } },
-        update: { rating, status },
-        create: { userId, animeId, rating, status },
+        update: { rating, status, review },
+        create: { userId, animeId, rating, status, review },
       });
 
       await updateUserReviewCounts(userId);
@@ -168,12 +173,13 @@ export const userContentController = {
     try {
       const userAnime = await prisma.userAnime.findUnique({
         where: { userId_animeId: { userId: req.user!.id, animeId } },
-        select: { rating: true, status: true },
+        select: { rating: true, status: true, review: true },
       });
 
       res.status(200).json({
         user_rating: userAnime?.rating ?? null,
         user_status: userAnime?.status ?? null,
+        user_review: userAnime?.review ?? null,
       });
     } catch (error) {
       console.error('Error retrieving anime data for user:', error);

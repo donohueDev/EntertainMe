@@ -241,7 +241,7 @@ const AccountDashboard = () => {
     // Update the local state immediately
     if (updatedItem.type === 'game') {
       const updatedGames = games.map(game =>
-        game.id === updatedItem.id ? { ...game, user_rating: newRating, user_status: updatedItem.user_status } : game
+        game.id === updatedItem.id ? { ...game, user_rating: newRating, user_status: updatedItem.user_status, user_review: updatedItem.user_review } : game
       );
       setGames(updatedGames);
       setFilteredGames(updatedGames.filter(game =>
@@ -249,7 +249,7 @@ const AccountDashboard = () => {
       ));
     } else {
       const updatedAnime = anime.map(a =>
-        a.id === updatedItem.id ? { ...a, user_rating: newRating, user_status: updatedItem.user_status } : a
+        a.id === updatedItem.id ? { ...a, user_rating: newRating, user_status: updatedItem.user_status, user_review: updatedItem.user_review } : a
       );
       setAnime(updatedAnime);
       setFilteredAnime(updatedAnime.filter(a =>
@@ -257,8 +257,8 @@ const AccountDashboard = () => {
       ));
     }
     
-    // Invalidate the cache for future refreshes
-    invalidateUserDataCache();
+    // Invalidate the cache so the detail page doesn't load (and re-save) stale data
+    invalidateUserDataCache(userInfo.userId, updatedItem.type === 'game' ? 'games' : 'anime', updatedItem.id);
 
     // Add a small delay before showing the success dialog
     setTimeout(() => {
@@ -431,7 +431,7 @@ const AccountDashboard = () => {
                         <Card 
                           sx={{
                             cursor: 'pointer',
-                            height: 350,
+                            minHeight: 350,
                             width: 240,
                             maxWidth: '100%',
                             display: 'flex',
@@ -526,6 +526,26 @@ const AccountDashboard = () => {
                                   sx={theme.components.MuiRating.styleOverrides}
                                 />
                               </Box>
+                            )}
+                            {game.user_review && game.user_status?.toLowerCase() !== 'planned' && (
+                              <Typography
+                                variant="body2"
+                                title={game.user_review}
+                                sx={{
+                                  color: 'rgba(255, 255, 255, 0.7)',
+                                  fontStyle: 'italic',
+                                  mt: 0.5,
+                                  textAlign: 'center',
+                                  width: '100%',
+                                  overflow: 'hidden',
+                                  overflowWrap: 'anywhere',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                }}
+                              >
+                                {game.user_review}
+                              </Typography>
                             )}
                           </CardContent>
                           <Box 
@@ -657,7 +677,7 @@ const AccountDashboard = () => {
                          <Card 
                           sx={{
                             cursor: 'pointer',
-                            height: 350,
+                            minHeight: 350,
                             width: 240,
                             maxWidth: '100%',
                             display: 'flex',
@@ -760,6 +780,26 @@ const AccountDashboard = () => {
                                   }}
                                 />
                               </Box>
+                            )}
+                            {anime.user_review && anime.user_status?.toLowerCase() !== 'planned' && (
+                              <Typography
+                                variant="body2"
+                                title={anime.user_review}
+                                sx={{
+                                  color: 'rgba(255, 255, 255, 0.7)',
+                                  fontStyle: 'italic',
+                                  mt: 0.5,
+                                  textAlign: 'center',
+                                  width: '100%',
+                                  overflow: 'hidden',
+                                  overflowWrap: 'anywhere',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 2,
+                                  WebkitBoxOrient: 'vertical',
+                                }}
+                              >
+                                {anime.user_review}
+                              </Typography>
                             )}
                           </CardContent>
                           <Box 

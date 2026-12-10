@@ -11,19 +11,22 @@ import {
   Button,
   Box,
   Typography,
+  TextField,
 } from '@mui/material';
 import Rating from '@mui/material/Rating';
-import API_BASE_URL from '../config';
+import API_BASE_URL, { MAX_REVIEW_LENGTH } from '../config';
 import axios from 'axios';
 import { useUser } from '../context/userContext';
 
 const EditContentDialog = ({ open, item, onClose, onSaveSuccess }) => {
   const [editedStatus, setEditedStatus] = useState('');
   const [editedRating, setEditedRating] = useState(0);
+  const [editedReview, setEditedReview] = useState('');
   const token = localStorage.getItem('token');
   const { getUserInfo } = useUser();
 
   useEffect(() => {
+    setEditedReview(item?.user_review || '');
     if (item && item.user_status) {
       // Capitalize the first letter of the status to match MenuItem values
       const capitalizedStatus = item.user_status.charAt(0).toUpperCase() + item.user_status.slice(1);
@@ -63,7 +66,8 @@ const EditContentDialog = ({ open, item, onClose, onSaveSuccess }) => {
       const requestBody = {
         [contentIdKey]: Number(contentId), // Use computed property name for gameId or animeId
         rating: editedRating,
-        status: editedStatus
+        status: editedStatus,
+        review: editedReview
       };
 
       // Use POST method and the correct /ratings endpoint
@@ -82,7 +86,8 @@ const EditContentDialog = ({ open, item, onClose, onSaveSuccess }) => {
       const updatedItem = {
         ...item,
         user_rating: editedRating,
-        user_status: editedStatus
+        user_status: editedStatus,
+        user_review: editedReview.trim()
       };
       onSaveSuccess(updatedItem, editedRating);
       onClose(); // Close dialog on success
@@ -244,6 +249,28 @@ const EditContentDialog = ({ open, item, onClose, onSaveSuccess }) => {
                   '& .MuiRating-icon': { 
                     fontSize: '2rem'
                   },
+               }}
+             />
+             <TextField
+               label="Your review (optional)"
+               placeholder="Why did you give it this rating?"
+               value={editedReview}
+               onChange={(e) => setEditedReview(e.target.value)}
+               multiline
+               minRows={3}
+               maxRows={10}
+               fullWidth
+               inputProps={{ maxLength: MAX_REVIEW_LENGTH }}
+               helperText={`${editedReview.length}/${MAX_REVIEW_LENGTH}`}
+               sx={{
+                 '& .MuiInputLabel-root': { color: 'rgba(255, 255, 255, 0.7)' },
+                 '& .MuiInputLabel-root.Mui-focused': { color: 'goldenrod' },
+                 '& .MuiFormHelperText-root': { color: 'rgba(255, 255, 255, 0.7)', textAlign: 'right' },
+                 '& .MuiOutlinedInput-root': {
+                   color: '#FFFFFF',
+                   '& fieldset': { borderColor: 'rgba(218, 165, 32, 0.5)' },
+                   '&:hover fieldset, &.Mui-focused fieldset': { borderColor: 'goldenrod' },
+                 },
                }}
              />
            </Box>

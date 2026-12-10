@@ -426,7 +426,7 @@ export const animeController = {
                 include: {
                     producers: true,
                     titles: true,
-                    userAnimes: true
+                    userAnimes: { omit: { review: true } } // review text is private to its author
                 },
                 orderBy: {
                     updated_at: 'desc'
@@ -451,7 +451,7 @@ export const animeController = {
                 include: {
                     producers: true,
                     titles: true,
-                    userAnimes: true
+                    userAnimes: { omit: { review: true } } // review text is private to its author
                 }
             });
 
@@ -478,7 +478,7 @@ export const animeController = {
                 include: {
                     producers: true,
                     titles: true,
-                    userAnimes: true
+                    userAnimes: { omit: { review: true } } // review text is private to its author
                 }
             });
             if (!anime) {
@@ -536,7 +536,7 @@ export const animeController = {
                         include: {
                             producers: true,
                             titles: true,
-                            userAnimes: true
+                            userAnimes: { omit: { review: true } } // review text is private to its author
                         }
                     }
                 },

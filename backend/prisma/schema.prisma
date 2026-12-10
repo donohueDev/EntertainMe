@@ -187,8 +187,9 @@ model UserGame {
   userId      Int
   game        Game     @relation(fields: [gameId], references: [id])
   gameId      Int
-  rating      Int?
+  rating      Float?
   status      String?
+  review      String?
   created_at  DateTime @default(now())
   
   @@unique([userId, gameId])
@@ -201,8 +202,9 @@ model UserAnime {
   userId      Int
   anime       Anime    @relation(fields: [animeId], references: [id])
   animeId     Int
-  rating      Int?
+  rating      Float?
   status      String? 
+  review      String?
   created_at  DateTime @default(now())
   
   @@unique([userId, animeId])

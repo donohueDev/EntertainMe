@@ -34,7 +34,7 @@
 
 - ✅ User authentication
 - 🎮 Track **games** and **anime**
-- 📝 Leave Ratings
+- 📝 Leave ratings with optional written reviews
 - 📊 Visual user dashboard
 - 🔍 Filter & search functionality
 - 📌 "To Watch/Play" list and "Completed" list
@@ -42,7 +42,6 @@
 
 ## Planned Features
 - Profile management (Banner/Bio/Deletion)
-- Leave reviews/notes
 - More content (**movies** and **shows** to be added later)
 - Video previews of selected title (currently available for anime)
 - Personalized recommendations
@@ -179,7 +178,7 @@ These maintenance endpoints are open in development and require `CRON_SECRET` wh
 
 Register at <http://localhost:3000/auth/register>. Usernames are 3–30 letters or numbers; passwords need at least 6 characters, a letter, a number and one of `! @ $ %`.
 
-New accounts must verify their email before logging in. Without email configured, mark your account verified directly in the database (replace `yourname`):
+New accounts must verify their email before logging in. Without email configured, open the verification link printed in the backend console, or mark your account verified directly in the database (replace `yourname`):
 
 ```bash
 docker compose exec db psql -U postgres -d entertainment_db \
@@ -194,7 +193,15 @@ With Node installed, you can instead run `npx prisma studio` in `backend/`, open
 
 ### Email (verification and password reset)
 
-Emails are sent through Zoho SMTP (`smtp.zoho.com`, see `backend/src/utils/sendEmail.ts`). Set `EMAIL_USER`, `EMAIL_PASSWORD` and `EMAIL_FROM` in `backend/.env` to send real emails. To use another provider, change the host and port in `sendEmail.ts`.
+Emails are sent through [Resend](https://resend.com) (free plan: 100 emails a day). It sends over HTTPS because Render's free plan blocks SMTP.
+
+Without it, development prints each email, including its link, to the backend console. To send real emails:
+
+1. In Resend, add your domain and create the DNS records it shows you.
+2. Create an API key and set `RESEND_API_KEY` in `backend/.env`.
+3. Set `EMAIL_FROM` to an address on that domain, e.g. `EntertainMe <noreply@yourdomain.com>`.
+
+In production, also set `FRONTEND_URL`, which is used for the links in emails.
 
 ### Google sign-in
 

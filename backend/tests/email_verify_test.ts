@@ -30,7 +30,8 @@ describe('Email Verification Tests', () => {
       where: {
         OR: [
           { email: testUser.email },
-          { username: testUser.username }
+          { username: testUser.username },
+          { email: 'newtest@example.com' }
         ]
       }
     });
@@ -41,7 +42,8 @@ describe('Email Verification Tests', () => {
       where: {
         OR: [
           { email: testUser.email },
-          { username: testUser.username }
+          { username: testUser.username },
+          { email: 'newtest@example.com' }
         ]
       }
     });
@@ -164,6 +166,35 @@ describe('Email Verification Tests', () => {
         where: { email: newTestUser.email }
       });
       expect(user?.verification_token).toBeTruthy();
+    });
+
+    it('should report a failed resend instead of claiming success', async () => {
+      (sendEmail as jest.Mock).mockResolvedValueOnce(false);
+      const response = await request(app)
+        .post('/api/auth/resend-verification')
+        .send({ email: newTestUser.email });
+
+      expect(response.status).toBe(503);
+    });
+
+    it('should report a failed password reset email', async () => {
+      (sendEmail as jest.Mock).mockResolvedValueOnce(false);
+      const response = await request(app)
+        .post('/api/auth/forgot-password')
+        .send({ email: newTestUser.email, recaptchaToken: 'valid-token' });
+
+      expect(response.status).toBe(503);
+    });
+
+    it('should still create the account when the email fails', async () => {
+      await prisma.user.deleteMany({ where: { email: newTestUser.email } });
+      (sendEmail as jest.Mock).mockResolvedValueOnce(false);
+      const response = await request(app)
+        .post('/api/auth/register')
+        .send(newTestUser);
+
+      expect(response.status).toBe(201);
+      expect(response.body.emailSent).toBe(false);
     });
 
     it('should not resend verification for verified email', async () => {
